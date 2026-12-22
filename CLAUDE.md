@@ -91,6 +91,11 @@ say so in your reply so the owner can decide — don't just do it.
    payouts in `meta.net`, the rest estimated) and Shopee SG is converted at a
    fixed rate (`abang/config.ts` → `ecomm`), so Ecomm no longer matches Cash In. Cash In,
    Sellers and the Dashboard still follow the sheet.
+7. **Costing tab (2026-12-22) is owners only, and its figures are never in git.**
+   This repo is PUBLIC. Every cost, price and fee sits in one private `records`
+   row (`category='costing'`); `meta.owners` lists who may open `/costing`. Keep
+   `'costing'` in `HEAVY_CATEGORIES` (`lib/records.ts`): that is what keeps it
+   out of Abang's answers and the group brief, which pass along a row's whole `meta`.
 
 ## Rules for touching the database
 

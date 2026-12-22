@@ -6,6 +6,7 @@ import ConnStatus from './_components/ConnStatus'
 import SyncAll from './_components/SyncAll'
 import { getPendingCount } from '@/lib/records'
 import { lockMode } from '@/lib/session'
+import { canSeeCosting } from '@/lib/costing-store'
 
 export const metadata: Metadata = {
   title: 'Okmaya',
@@ -23,7 +24,7 @@ export const viewport: Viewport = {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const pending = await getPendingCount()
+  const [pending, costing] = await Promise.all([getPendingCount(), canSeeCosting()])
   return (
     <html lang="en">
       <body>
@@ -33,7 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="brand"><img className="logo" src="/icons/icon-192.png" alt="" width={24} height={24} style={{ borderRadius: 6, verticalAlign: '-6px' }} /> Okmaya</div>
             {/* 단청 — the temple-eave colour band, in the five cardinal colours. */}
             <div className="dancheong" aria-hidden="true" />
-            <Nav pendingCount={pending} />
+            <Nav pendingCount={pending} costing={costing} />
             <p className="hint">One <code>records</code> table behind every tab. Your robots live in <code>agents/</code>.</p>
             {lockMode() !== 'open' ? <p className="hint"><a href="/api/auth/logout">Sign out</a></p> : null}
           </aside>
@@ -51,7 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </main>
         </div>
         {/* Phone bottom bar — hidden on desktop. */}
-        <BottomNav />
+        <BottomNav costing={costing} />
       </body>
     </html>
   )

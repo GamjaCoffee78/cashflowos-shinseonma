@@ -18,6 +18,7 @@ export const NAV_GROUPS: { label: string; tabs: { href: string; label: string }[
     { href: '/cash-in', label: 'Cash In' },
     { href: '/cash-out', label: 'Cash Out' },
     { href: '/billing', label: 'Billing' },
+    { href: '/costing', label: 'Costing' }, // owners only — hidden unless `costing`
     { href: '/claims', label: 'Claims' },
   ] },
   { label: 'Sales', tabs: [
@@ -62,14 +63,14 @@ export const TABS = NAV_GROUPS.flatMap(g => g.tabs)
 // `pendingCount` is an optional seam: pass it (from a server component that
 // already knows the number) to show the clay 🙋 badge on Approvals. We never
 // fetch here — a client nav must stay free of its own server round-trips.
-export default function Nav({ pendingCount }: { pendingCount?: number }) {
+export default function Nav({ pendingCount, costing }: { pendingCount?: number; costing?: boolean }) {
   const path = usePathname()
   return (
     <nav className="nav">
       {NAV_GROUPS.map(group => (
         <div className="nav-group" key={group.label}>
           <p className="nav-label">{group.label}</p>
-          {group.tabs.map(t => (
+          {group.tabs.filter(t => costing || t.href !== '/costing').map(t => (
             <Link key={t.href} href={t.href} className={path === t.href ? 'active' : ''}>
               <span>{t.label}</span>
               {t.href === '/approvals' && pendingCount ? (

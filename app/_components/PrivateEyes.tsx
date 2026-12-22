@@ -34,9 +34,16 @@ function walk(root: Element, mask: boolean) {
     if (node.parentElement?.closest('[data-keep-money]')) continue   // the toggle's own label
     if (mask) {
       const text = node.nodeValue ?? ''
-      if (!MONEY.test(text)) { MONEY.lastIndex = 0; continue }
+      if (!MONEY.test(text)) {
+        MONEY.lastIndex = 0
+        // React replaced a masked figure with plain words: forget the old one.
+        if (!text.includes(STARS)) original.delete(node)
+        continue
+      }
       MONEY.lastIndex = 0
-      if (!original.has(node)) original.set(node, text)
+      // A figure showing here is always fresh (masked text never matches), so
+      // remember it even if this node was masked before with an older one.
+      original.set(node, text)
       node.nodeValue = text.replace(MONEY, STARS)
     } else {
       const was = original.get(node)
@@ -62,6 +69,8 @@ export default function PrivateEyes() {
     if (!main) return
     try { localStorage.setItem(KEY, hidden ? '1' : '0') } catch { /* private window */ }
 
+    // Typed-in figures (Costing) are inputs, not text; their CSS reads this.
+    document.documentElement.toggleAttribute('data-hide-money', hidden)
     walk(main, hidden)
     if (!hidden) return
 

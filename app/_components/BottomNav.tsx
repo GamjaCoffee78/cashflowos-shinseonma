@@ -17,6 +17,7 @@ const PRIMARY = [
 // Everything not on the bottom bar lives in the More sheet.
 const MORE: MoreTab[] = [
   { href: '/billing', label: 'Billing', ico: '🧾' },
+  { href: '/costing', label: 'Costing', ico: '🧮' }, // owners only — hidden unless `costing`
   { href: '/claims', label: 'Claims', ico: '💸' },
   { href: '/ecomm-sales', label: 'Ecomm', ico: '🛒' },
   { href: '/shopee-my', label: 'Shopee MY', ico: '🛍️' },
@@ -43,7 +44,7 @@ const MORE: MoreTab[] = [
   { href: '/vault', label: 'Vault', ico: '🗄️' },
 ]
 
-export default function BottomNav() {
+export default function BottomNav({ costing }: { costing?: boolean }) {
   const path = usePathname()
   const [moreOpen, setMoreOpen] = useState(false)
   const moreActive = MORE.some(t => t.href === path || path.startsWith(t.href + '/'))
@@ -72,7 +73,7 @@ export default function BottomNav() {
           More
         </button>
       </nav>
-      <MoreSheet tabs={MORE} open={moreOpen} onClose={() => setMoreOpen(false)} />
+      <MoreSheet tabs={MORE.filter(t => costing || t.href !== '/costing')} open={moreOpen} onClose={() => setMoreOpen(false)} />
     </>
   )
 }

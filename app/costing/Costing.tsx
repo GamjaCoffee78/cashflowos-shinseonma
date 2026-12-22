@@ -1,0 +1,295 @@
+'use client'
+import { useEffect, useMemo, useState } from 'react'
+import { SIZES, calc, priceFor, rate, unitCost, type Channel, type Costing as Data, type LineKind } from '@/lib/costing'
+import s from './costing.module.css'
+
+type Tab = 'compare' | 'costs' | 'fees' | 'bulk'
+const TABS: [Tab, string][] = [['compare', 'Compare'], ['costs', 'Product costs'], ['fees', 'Channel fees'], ['bulk', 'Bulk deals']]
+const PARTS: LineKind[] = ['cost', 'pack', 'take', 'fee']
+
+const rm = (n: number) => `${n < -0.004 ? '−' : ''}RM${Math.abs(n).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const pct = (n: number) => `${Math.round(n * 100)}%`.replace('-', '−')
+
+// A number box that lets you clear it and type "5." without fighting back.
+function Num({ value, onChange, label, step = 0.01, max }: { value: number; onChange: (n: number) => void; label?: string; step?: number; max?: number }) {
+  const [text, setText] = useState<string | null>(null)
+  return (
+    <input
+      className={s.num} type="number" inputMode="decimal" min={0} max={max} step={step} aria-label={label}
+      value={text ?? String(value)}
+      onChange={e => {
+        setText(e.target.value)
+        const n = parseFloat(e.target.value)
+        onChange(Number.isFinite(n) ? Math.min(Math.max(0, n), max ?? 1e8) : 0)
+      }}
+      onBlur={() => setText(null)}
+    />
+  )
+}
+
+export default function Costing({ initial, rev: firstRev }: { initial: Data; rev: number }) {
+  const [saved, setSaved] = useState(initial)
+  const [d, setD] = useState(initial)
+  const [rev, setRev] = useState(firstRev)
+  const [tab, setTab] = useState<Tab>('compare')
+  const [show, setShow] = useState<'margin' | 'profit'>('margin')
+  const [size, setSize] = useState(1)
+  const [promo, setPromo] = useState(0)
+  const [sel, setSel] = useState<[string, string] | null>(null)
+  const [deal, setDeal] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+
+  const dirty = useMemo(() => JSON.stringify(d) !== JSON.stringify(saved), [d, saved])
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  // Every edit works on a copy, so "Undo changes" can always go back to `saved`.
+  const edit = (fn: (x: Data) => void) => { const x = structuredClone(d); fn(x); setD(x); setNote(null) }
+
+  async function save() {
+    setBusy(true); setNote(null)
+    const sent = d
+    try {
+      const r = await fetch('/api/costing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: sent, rev }) })
+      const j = await r.json()
+      if (j.ok) { setSaved(sent); setRev(j.rev) }
+      setNote({ ok: !!j.ok, text: j.message })
+    } catch {
+      setNote({ ok: false, text: 'Not saved. Check your internet connection, or sign in again, then press Save.' })
+    }
+    setBusy(false)
+  }
+
+  // One line per product and channel, for Excel. Names are quoted, and a leading
+  // = + - @ is defused so a product name can never run as a formula.
+  function download() {
+    const q = (v: string | number) => typeof v === 'number' ? v.toFixed(4) : `"${v.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`
+    const rows: (string | number)[][] = [['Product', 'Channel', 'Packs', 'Currency', 'Price per pack', 'Collected RM', 'Cost and fees RM', 'Profit RM', 'Margin %']]
+    for (const p of d.products) for (const c of d.channels) for (const n of c.kind === 'online' ? SIZES : [1]) {
+      const r = calc(d, p, c, n)
+      if (r) rows.push([p.n, c.n, String(n), c.sgd ? 'SGD' : 'RM', c.price[p.k], r.collected, r.collected - r.profit, r.profit, r.margin * 100])
+    }
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' }))
+    a.download = 'okmaya-costing.csv'
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+
+  const cells = d.products.map(p => d.channels.map(c => calc(d, p, c, size)))
+  const all = cells.flat().filter(r => r !== null)
+  const low = all.filter(r => rate(r.margin, d.target) !== 'ok').length
+  // Start on the weakest price: it is the one worth looking at.
+  let worst: [string, string] = [d.products[0]?.k, d.channels[0]?.k]
+  let min = Infinity
+  cells.forEach((row, i) => row.forEach((r, j) => { if (r && r.margin < min) { min = r.margin; worst = [d.products[i].k, d.channels[j].k] } }))
+  const [pk, ck] = sel ?? worst
+  const pi = Math.max(0, d.products.findIndex(p => p.k === pk))
+  const ci = Math.max(0, d.channels.findIndex(c => c.k === ck))
+
+  return (
+    <div className={s.root}>
+      <div className={s.top}>
+        <div className={s.tabs} role="group" aria-label="Costing sections">
+          {TABS.map(([k, n]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>{n}</button>)}
+        </div>
+        <button type="button" className="btn ghost" onClick={download}>Download for Excel</button>
+      </div>
+
+      {dirty || note ? (
+        <div className={s.save} role="status">
+          <span className={note && !note.ok ? s.bad : undefined}>{note?.text ?? 'You have changes that are not saved yet.'}</span>
+          {dirty ? <>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => { setD(saved); setNote(null) }}>Undo changes</button>
+            <button type="button" className="btn" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+          </> : null}
+        </div>
+      ) : null}
+
+      {tab === 'compare' ? <>
+        <h2 className={s.h}>{low ? `${low} of ${all.length} prices are below your ${d.target}% target` : `Every price meets your ${d.target}% target`}</h2>
+        <div className={s.bar}>
+          <div><span>Show</span><div className={s.seg}>
+            {(['margin', 'profit'] as const).map(v => <button key={v} type="button" aria-pressed={show === v} onClick={() => setShow(v)}>{v === 'margin' ? 'Margin %' : 'Profit RM'}</button>)}
+          </div></div>
+          <div><span>Packs per online order</span><div className={s.seg}>
+            {SIZES.map(v => <button key={v} type="button" aria-pressed={size === v} onClick={() => setSize(v)}>{v}</button>)}
+          </div></div>
+          <label><span>Target margin %</span><Num value={d.target} step={1} max={90} onChange={v => edit(x => { x.target = v })} /></label>
+        </div>
+        <div className={s.scroll}>
+          <table className={s.grid}>
+            <thead><tr><th>Product</th>{d.channels.map(c => <th key={c.k}>{c.n}</th>)}</tr></thead>
+            <tbody>
+              {d.products.map((p, i) => <tr key={p.k}>
+                <th scope="row">{p.n}</th>
+                {d.channels.map((c, j) => {
+                  const r = cells[i][j]
+                  return <td key={c.k}>
+                    <button type="button" className={r ? s[rate(r.margin, d.target)] : s.none} aria-pressed={i === pi && j === ci}
+                      aria-label={`${p.n}, ${c.n}: ${r ? `${rm(r.profit)} profit, ${pct(r.margin)} margin` : 'no price'}`}
+                      onClick={() => { setSel([p.k, c.k]); setPromo(0) }}>
+                      {r ? (show === 'margin' ? pct(r.margin) : rm(r.profit)) : '–'}
+                    </button>
+                  </td>
+                })}
+              </tr>)}
+            </tbody>
+          </table>
+        </div>
+        <p className={s.key}>
+          <span><i className={s.ok} />At or above target</span><span><i className={s.near} />Up to 10 points below</span><span><i className={s.low} />More than 10 points below</span>
+          <span>Margin = profit ÷ money you collect</span>
+        </p>
+        {d.products.length && d.channels.length ? <Detail d={d} pi={pi} ci={ci} size={size} promo={promo} setPromo={setPromo} setPrice={v => {
+          const k = d.products[pi].k
+          setSel([k, d.channels[ci].k])
+          edit(x => { if (v > 0) x.channels[ci].price[k] = v; else delete x.channels[ci].price[k] })
+        }} /> : null}
+      </> : null}
+
+      {tab === 'costs' ? <>
+        <h2 className={s.h}>One cost list, used by every channel</h2>
+        <p className="cap">RM per pack. Change a number once and every channel updates.</p>
+        <div className={s.scroll}>
+          <table className={s.costs}>
+            <thead><tr><th>Product</th><th>Maker cost</th><th>Packaging</th><th>Freight</th><th>Retail tray</th><th>Cost</th><th>With supplies</th><th /></tr></thead>
+            <tbody>
+              {d.products.map((p, i) => <tr key={p.k}>
+                <td><input className={s.name} aria-label="Product name" maxLength={80} value={p.n} onChange={e => edit(x => { x.products[i].n = e.target.value })} /></td>
+                {([['make', 'maker cost'], ['pack', 'packaging'], ['ship', 'freight'], ['tray', 'retail tray']] as const).map(([k, n]) =>
+                  <td key={k}><Num value={p[k]} label={`${p.n}, ${n}`} onChange={v => edit(x => { x.products[i][k] = v })} /></td>)}
+                <td className={s.fig}>{rm(unitCost(d, p, false))}</td>
+                <td className={s.fig}>{rm(unitCost(d, p, true))}</td>
+                <td><button type="button" className="btn ghost" aria-label={`Remove ${p.n}`} onClick={() => edit(x => {
+                  x.products.splice(i, 1)
+                  x.channels.forEach(c => { delete c.price[p.k]; delete c.box?.by?.[p.k]; delete c.shipBy?.by?.[p.k] })
+                })}>Remove</button></td>
+              </tr>)}
+            </tbody>
+          </table>
+        </div>
+        <div className={s.bar}>
+          <button type="button" className="btn ghost" onClick={() => edit(x => { x.products.push({ k: `p${Date.now().toString(36)}`, n: 'New product', make: 0, pack: 0, ship: 0, tray: 0 }) })}>Add a product</button>
+          <label><span>Supplies charge %</span><Num value={d.supplies} step={0.1} max={100} onChange={v => edit(x => { x.supplies = v })} /></label>
+          <label><span>RM for 1 SGD</span><Num value={d.sgd} onChange={v => edit(x => { x.sgd = v })} /></label>
+        </div>
+        <p className="cap">The supplies charge is added for Shopee and the website only. To set a new product&apos;s prices, tap its boxes in Compare.</p>
+      </> : null}
+
+      {tab === 'fees' ? <>
+        <h2 className={s.h}>Each channel&apos;s rules in one place</h2>
+        <p className="cap">When Shopee or a shop changes a fee, edit it here once.</p>
+        <div className={s.fees}>
+          {d.channels.map((c, i) => c.kind === 'reseller' ? null : <Fees key={c.k} c={c} edit={fn => edit(x => fn(x.channels[i]))} />)}
+        </div>
+      </> : null}
+
+      {tab === 'bulk' ? <Bulk d={d} i={Math.min(deal, d.deals.length - 1)} pick={setDeal} edit={edit} /> : null}
+    </div>
+  )
+}
+
+function Detail({ d, pi, ci, size, promo, setPromo, setPrice }: { d: Data; pi: number; ci: number; size: number; promo: number; setPromo: (n: number) => void; setPrice: (n: number) => void }) {
+  const p = d.products[pi], c = d.channels[ci], cur = c.sgd ? 'S$' : 'RM'
+  const r = calc(d, p, c, size, promo)
+  const need = useMemo(() => priceFor(d, p, c, size, promo, d.target), [d, p, c, size, promo])
+  const part = (k: LineKind) => r?.lines.filter(l => l.kind === k).reduce((t, l) => t + l.rm, 0) ?? 0
+  const width = r ? PARTS.reduce((t, k) => t + part(k), Math.max(0, r.profit)) : 1
+  const each = r ? r.profit / r.qty : 0
+  return (
+    <div className={s.detail}>
+      <div>
+        <h3>{p.n} on {c.n}{r && r.qty > 1 ? `, ${r.qty} packs` : ''}</h3>
+        {r ? <>
+          <div className={`${s.big} ${r.profit < 0 ? s.bad : ''}`}>{rm(r.profit)}</div>
+          <p>{r.profit < 0 ? 'loss' : 'profit'}, {pct(r.margin)} margin{r.qty > 1 ? `, ${rm(each)} a pack` : ''}</p>
+          <div className={s.split} aria-hidden="true">
+            {PARTS.map(k => <i key={k} className={s[k]} style={{ width: `${(part(k) / width) * 100}%` }} />)}
+            <i className={s.profit} style={{ width: `${(Math.max(0, r.profit) / width) * 100}%` }} />
+          </div>
+          <dl>
+            <dt><b>Customer pays</b></dt><dd>{rm(r.paid)}</dd>
+            {r.lines.map(l => <div key={l.label}><dt><i className={s[l.kind]} />{l.label}</dt><dd>−{rm(l.rm)}</dd></div>)}
+            <div><dt><i className={s.profit} /><b>Profit</b></dt><dd>{rm(r.profit)}</dd></div>
+          </dl>
+        </> : <p>Not sold here yet. Type a price to see what you would earn.</p>}
+      </div>
+      <div>
+        <h3>Try a price</h3>
+        <div className={s.bar}>
+          <label><span>{c.kind === 'reseller' ? 'Price to reseller' : 'Price per pack'} ({c.sgd ? 'SGD' : 'RM'})</span><Num key={p.k + c.k} value={c.price[p.k] ?? 0} step={0.1} onChange={setPrice} /></label>
+          <label><span>Promo discount %</span><Num key={`promo${p.k}${c.k}`} value={promo} step={1} max={90} onChange={setPromo} /></label>
+        </div>
+        <p className={s.small}>A new price is kept only when you press Save. The promo is just for trying.</p>
+        <div className={s.ans}>
+          {need ? <>
+            <p>Lowest price for a {d.target}% margin</p>
+            <div className={s.big}>{cur}{need.toFixed(2)}</div>
+            <button type="button" className="btn ghost" onClick={() => setPrice(need)}>Use this price</button>
+          </> : <p>No price reaches {d.target}% with these fees.</p>}
+        </div>
+        {c.monthly && r && each > 0 ? <div className={s.ans}>
+          <p>{c.n} also costs {rm(c.monthly.cost)} a month to run, for up to {c.monthly.orders} orders. At this profit you need <b>{Math.ceil(c.monthly.cost / each).toLocaleString('en-MY')} packs a month</b> to cover it.</p>
+        </div> : null}
+      </div>
+    </div>
+  )
+}
+
+function Fees({ c, edit }: { c: Channel; edit: (fn: (c: Channel) => void) => void }) {
+  const row = (label: string, value: number, set: (c: Channel, v: number) => void, step = 0.1, max?: number) =>
+    <label key={label}><span>{label}</span><Num value={value} step={step} max={max} onChange={v => edit(x => set(x, v))} /></label>
+  const cur = c.sgd ? 'SGD' : 'RM'
+  return (
+    <section>
+      <h3>{c.n}</h3>
+      {c.keep !== undefined ? row('Shop keeps %', c.keep, (x, v) => { x.keep = v }, 0.1, 100) : null}
+      {c.fees.map((f, i) => row(`${f.n} %${f.onShelf ? ' of shelf price' : ''}${f.tax ? ` (+${f.tax}% SST)` : ''}`, f.pct, (x, v) => { x.fees[i].pct = v }, 0.1, 100))}
+      {c.fees.map((f, i) => f.flat !== undefined ? row(`${f.n}, plus per order ${cur}`, f.flat, (x, v) => { x.fees[i].flat = v }) : null)}
+      {c.vouchers?.map((v, i) => row(`Voucher on orders from ${cur}${v.from}`, v.off, (x, n) => { x.vouchers![i].off = n }))}
+      {c.shipFree ? row(`Free shipping from ${cur}${c.shipFree.from}, costs you`, c.shipFree.cost, (x, v) => { x.shipFree!.cost = v }) : null}
+      {c.refer ? row(`Referral voucher from ${cur}${c.refer.from}`, c.refer.cost, (x, v) => { x.refer!.cost = v }) : null}
+      {c.monthly ? row('Running cost a month RM', c.monthly.cost, (x, v) => { x.monthly!.cost = v }) : null}
+    </section>
+  )
+}
+
+function Bulk({ d, i, pick, edit }: { d: Data; i: number; pick: (i: number) => void; edit: (fn: (x: Data) => void) => void }) {
+  const b = d.deals[i]
+  const packs = b && b.pack > 0 ? b.kg / b.pack : 0
+  const profit = b ? (b.price - b.cost) * packs : 0
+  const add = () => { edit(x => { x.deals.push({ n: 'New deal', kg: 0, pack: b?.pack || 1, price: 0, cost: 0 }) }); pick(d.deals.length) }
+  return <>
+    <h2 className={s.h}>Bulk deal calculator</h2>
+    <p className="cap">For kitchen service orders sold by weight.</p>
+    <div className={s.bar}>
+      {d.deals.length ? <label><span>Deal</span><select className={s.name} value={i} onChange={e => pick(Number(e.target.value))}>{d.deals.map((x, j) => <option key={j} value={j}>{x.n}</option>)}</select></label> : null}
+      <button type="button" className="btn ghost" onClick={add}>Add a deal</button>
+      {b ? <button type="button" className="btn ghost" onClick={() => { edit(x => { x.deals.splice(i, 1) }); pick(0) }}>Remove this deal</button> : null}
+    </div>
+    {b ? <div className={s.detail}>
+      <div className={s.form} key={i}>
+        <label><span>Deal name</span><input className={s.name} maxLength={80} value={b.n} onChange={e => edit(x => { x.deals[i].n = e.target.value })} /></label>
+        {([['kg', 'Total weight (kg)', 1], ['pack', 'Pack size (kg)', 0.01], ['price', 'Selling price per pack (RM)', 0.1], ['cost', 'Cost per pack (RM)', 0.1]] as const).map(([k, n, step]) =>
+          <label key={k}><span>{n}</span><Num value={b[k]} step={step} onChange={v => edit(x => { x.deals[i][k] = v })} /></label>)}
+      </div>
+      <div>
+        <p>Total profit</p>
+        <div className={`${s.big} ${profit < 0 ? s.bad : ''}`}>{rm(profit)}</div>
+        <p>{b.price ? pct((b.price - b.cost) / b.price) : '0%'} margin, {rm(b.price - b.cost)} a pack</p>
+        <dl>
+          <dt>Packs</dt><dd>{packs.toLocaleString('en-MY', { maximumFractionDigits: 1 })}</dd>
+          <dt>Invoice total</dt><dd>{rm(packs * b.price)}</dd>
+          <dt>Cost total</dt><dd>{rm(packs * b.cost)}</dd>
+          <dt>Price for your {d.target}% target</dt><dd>{rm(b.cost / (1 - d.target / 100))}</dd>
+        </dl>
+      </div>
+    </div> : null}
+  </>
+}
