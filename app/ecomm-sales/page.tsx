@@ -10,6 +10,11 @@
 // its name to ECOMM_CHANNELS in lib/ecomm.ts and nothing else needs to change.
 // Seller rows are NOT here: they have their own tab (app/sellers).
 //
+// WEBSITE is the one channel that does NOT come from the owner sheet: it is
+// totalled per month from the Shopify orders on the Website tab, so it is not in
+// Cash In. If a website line is ever added to the sheet, it must not be named in
+// ECOMM_CHANNELS, or those sales would count twice here.
+//
 // YEAR FILTER: this tab deliberately IGNORES the app-wide money window
 // (ABANG.moneyFrom, currently 2026-01-01). That window exists so the Dashboard
 // reports the current year, but here the whole point is to look back — so the
@@ -17,6 +22,7 @@
 import Link from 'next/link'
 import { getRecords, rm, todayISO, type Rec, type ChannelTrend as Trend } from '@/lib/records'
 import { ECOMM_CHANNELS, isEcomm, isWaiting, groupOf, salesYears } from '@/lib/ecomm'
+import { fetchShopifyMonths } from '@/lib/shopify'
 import Empty from '@/app/_components/Empty'
 import Stat from '@/app/_components/Stat'
 import ChannelTrend from '@/app/_components/ChannelTrend'
@@ -26,6 +32,22 @@ export const dynamic = 'force-dynamic'
 // The ?y= value meaning "every year at once". A word, not a number, so it can
 // never collide with a real year.
 const ALL = 'all'
+
+const WEBSITE = 'Website'
+// The website's orders as one row per month, the same grain as the sheet's
+// marketplace rows. meta.orders keeps the real order count.
+const websiteRows = (months: { month: string; orders: number; revenue: number }[]): Rec[] =>
+  months.map((m, i) => ({
+    id: -1 - i,          // not a database row; negative so it can't clash with one
+    title: `Website (Shopify) · ${m.orders} order${m.orders === 1 ? '' : 's'}`,
+    status: 'paid',
+    amount: m.revenue,
+    category: 'cash_in',
+    due_date: `${m.month}-01`,
+    notes: null,
+    meta: { group: WEBSITE, orders: m.orders },
+    created_at: '',
+  }))
 
 // "2026-03" → "Mar 2026". en-US, not en-GB: en-GB abbreviates September as
 // "Sept", the only four-letter month, which reads as a typo beside the others.
@@ -80,16 +102,17 @@ export default async function EcommSales({
   searchParams: Promise<{ y?: string }>
 }) {
   const { y } = await searchParams
-  const all = await getRecords()
+  const [all, shopify] = await Promise.all([getRecords(), fetchShopifyMonths()])
+  const website = websiteRows(shopify)
   // Marketplace SALES only — a named channel (lib/ecomm.ts), not a seller
   // (own tab), not ad spend (own category + own tab), and money-IN only:
   // marketplace costs live on Cash Out. No money window here — see the note at
   // the top of the file; the year chips are the period.
-  const everyYear = all.filter(r => r.category === 'cash_in' && isEcomm(r) && !!r.due_date)
+  const everyYear = [...all.filter(r => r.category === 'cash_in' && isEcomm(r) && !!r.due_date), ...website]
 
   // Years come from ALL marketplace money, not just this tab's rows, so Ecomm
   // and Sellers always offer the same chips — see salesYears in lib/ecomm.ts.
-  const years = salesYears(all)
+  const years = [...new Set([...salesYears(all), ...website.map(r => (r.due_date as string).slice(0, 4))])].sort().reverse()
   // Default to this year; if it has nothing yet, show the most recent that does.
   const thisYear = todayISO().slice(0, 4)
   // years[0] is undefined when there are no rows at all, which would print
@@ -116,7 +139,7 @@ export default async function EcommSales({
   const groups = [...new Set(rows.map(groupOf))]
     .map(name => {
       const rs = rows.filter(r => groupOf(r) === name)
-      return { name: name || 'Untagged', rs, sales: total(rs), orders: rs.length }
+      return { name: name || 'Untagged', rs, sales: total(rs), orders: rs.reduce((n, r) => n + Number(r.meta?.orders ?? 1), 0) }
     })
     .sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name))
 
@@ -162,10 +185,10 @@ export default async function EcommSales({
     <>
       <h1 className="ph">Ecomm 🛒</h1>
       <p className="cap">
-        Shopee MY, Shopee SG and TikTok Shop — sales
-        {showAll ? ' across every year' : ` in ${year}`}. These rows still count on
-        Cash In — this mirrors them, it doesn&apos;t move them. Marketplace costs are on
-        Cash Out.
+        Shopee MY, Shopee SG, TikTok Shop and the website — sales
+        {showAll ? ' across every year' : ` in ${year}`}. Shopee and TikTok come from the
+        owner sheet and also count on Cash In. Website comes from Shopify and is not in Cash In.
+        Marketplace costs are on Cash Out.
       </p>
 
       {/* The year chips ARE the period control for this tab. */}
@@ -223,11 +246,11 @@ export default async function EcommSales({
       ) : null}
 
       {/* Month on month within the chosen year, one section per channel. */}
-      {ECOMM_CHANNELS.map(c => (
+      {[...ECOMM_CHANNELS, WEBSITE].map(c => (
         <ChannelTrend key={c} trend={trendFor(rows, c)} period={period} />
       ))}
 
-      {all.length === 0 ? (
+      {all.length === 0 && website.length === 0 ? (
         <Empty />
       ) : everyYear.length === 0 ? (
         <Empty label="marketplace rows (nothing has a Shopee or TikTok meta.group)" />
