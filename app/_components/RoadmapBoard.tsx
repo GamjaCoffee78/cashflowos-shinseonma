@@ -6,8 +6,6 @@ import type { Rec } from '@/lib/records'
 import { ROADMAP_OWNERS, ROADMAP_STATUSES, roadmapSpan, roadmapPeople, spanLabel } from '@/lib/roadmap'
 import RoadmapYear from './RoadmapYear'
 
-const monthLabel = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(iso))
 const dayLabel = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short' }).format(new Date(iso))
 
@@ -15,7 +13,6 @@ export default function RoadmapBoard({ rows, thisMonth }: { rows: Rec[]; thisMon
   const [adding, setAdding] = useState(false)
   const [who, setWho] = useState('')
   const shown = who ? rows.filter(r => roadmapPeople(r).includes(who)) : rows
-  const months = [...new Set(shown.map(r => r.due_date ?? ''))]
 
   return (
     <div className="rm">
@@ -36,46 +33,84 @@ export default function RoadmapBoard({ rows, thisMonth }: { rows: Rec[]; thisMon
         <div className="empty">{who ? `Nothing for ${who} yet.` : 'No big items yet — add the first one.'}</div>
       ) : null}
 
-      {months.map(m => (
-        <section key={m}>
-          <h2 className="rm-month">{m ? monthLabel(m) : 'No month'}</h2>
-          {shown.filter(r => (r.due_date ?? '') === m).map(r => <Item key={r.id} row={r} />)}
-        </section>
-      ))}
+      {shown.map(r => <Item key={r.id} row={r} thisMonth={thisMonth} />)}
     </div>
   )
 }
 
-function Item({ row }: { row: Rec }) {
+function Item({ row, thisMonth }: { row: Rec; thisMonth: string }) {
   const [editing, setEditing] = useState(false)
   if (editing) return <ItemForm row={row} onClose={() => setEditing(false)} />
 
   const m = row.meta
   const status = ROADMAP_STATUSES.find(s => s.key === row.status) ?? ROADMAP_STATUSES[0]
-  const { start, end } = roadmapSpan(row)
   const parts = ROADMAP_OWNERS.filter(o => m.parts?.[o])
   return (
     <article className="rm-card" id={`roadmap-${row.id}`}>
       <div className="rm-head">
         <strong>{row.title}</strong>
-        <span className={`pill ${status.pill}`}>{status.label}</span>
         <button type="button" className="btn ghost" onClick={() => setEditing(true)}>Edit</button>
       </div>
       <dl>
-        {start !== end ? <><dt>When</dt><dd>{spanLabel(start, end)}</dd></> : null}
+        <dt>Period</dt><dd><Period row={row} thisMonth={thisMonth} /></dd>
         <dt>Lead</dt><dd>{m.owners?.length ? m.owners.join(', ') : 'Not picked yet'}</dd>
-        {parts.length ? (
-          <><dt>Who does what</dt><dd>{parts.map(o => <div key={o}><b>{o}</b> {m.parts[o]}</div>)}</dd></>
-        ) : null}
-        {m.goal ? <><dt>Goal</dt><dd>{m.goal}</dd></> : null}
-        <dt>Now</dt><dd>{m.now || '—'}</dd>
-        {m.stuck_reason ? <><dt>Stuck on</dt><dd>{m.stuck_reason}</dd></> : null}
-        {m.decision || m.decision_date ? (
-          <><dt>Next action</dt><dd>{[m.decision_date && `By ${dayLabel(m.decision_date)}`, m.decision].filter(Boolean).join('\n')}</dd></>
-        ) : null}
+        <dt>Status</dt>
+        <dd><span className={`pill rm-${status.key}`}>{status.label}</span>{m.stuck_reason ? ` ${m.stuck_reason}` : ''}</dd>
+        <dt>Next action</dt>
+        <dd>{[m.decision_date && `By ${dayLabel(m.decision_date)}`, m.decision].filter(Boolean).join('\n') || '—'}</dd>
       </dl>
+      {parts.length || m.now || m.goal ? (
+        <details className="rm-more">
+          <summary>More</summary>
+          <dl>
+            {m.now ? <><dt>Now</dt><dd>{m.now}</dd></> : null}
+            {parts.length ? (
+              <><dt>Who does what</dt><dd>{parts.map(o => <div key={o}><b>{o}</b> {m.parts[o]}</div>)}</dd></>
+            ) : null}
+            {m.goal ? <><dt>Goal</dt><dd>{m.goal}</dd></> : null}
+          </dl>
+        </details>
+      ) : null}
       {m.updated_at ? <p className="rm-updated">Updated {dayLabel(m.updated_at)}</p> : null}
     </article>
+  )
+}
+
+// First and last month, changed right on the card; each pick saves by itself.
+function Period({ row, thisMonth }: { row: Rec; thisMonth: string }) {
+  const router = useRouter()
+  const [busy, startSave] = useTransition()
+  const [error, setError] = useState('')
+  const { start, end } = roadmapSpan(row)
+  const firstYear = Number(thisMonth.slice(0, 4))
+  const months = [...new Set([
+    start,
+    end,
+    ...Array.from({ length: 48 }, (_, i) => `${firstYear + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`),
+  ])].filter(Boolean).sort()
+
+  const save = (from: string, to: string) =>
+    startSave(async () => {
+      setError('')
+      const out = await fetch('/api/roadmap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'period', id: row.id, start: from, month: to }),
+      }).then(r => r.json()).catch(() => null)
+      if (!out?.ok) return setError(out?.message ?? "Couldn't save. Try again.")
+      router.refresh()
+    })
+  const options = months.map(m => <option key={m} value={m}>{spanLabel(m, m)}</option>)
+
+  return (
+    <span className="rm-period">
+      {/* Picking a start after the end (or the reverse) moves the other one along. */}
+      <select aria-label="Period starts" value={start} disabled={busy} onChange={e => save(e.target.value, e.target.value > end ? e.target.value : end)}>{options}</select>
+      <span>to</span>
+      <select aria-label="Period ends" value={end} disabled={busy} onChange={e => save(e.target.value < start ? e.target.value : start, e.target.value)}>{options}</select>
+      {busy ? <small>Saving…</small> : null}
+      {error ? <small className="rm-error">{error}</small> : null}
+    </span>
   )
 }
 
@@ -120,8 +155,8 @@ function ItemForm({ row, onClose }: { row?: Rec; onClose: () => void }) {
     <form className="rm-card rm-form" onSubmit={e => { e.preventDefault(); send({ ...f, id: row?.id }) }}>
       <label>Big item<input value={f.title} onChange={set('title')} required maxLength={120} /></label>
       <div className="rm-two">
-        <label>Work starts<input type="month" placeholder="2027-01" value={f.start} max={f.month || undefined} onChange={set('start')} /></label>
-        <label>Launch / event month<input type="month" placeholder="2027-04" value={f.month} onChange={set('month')} required /></label>
+        <label>Period starts<input type="month" placeholder="2027-01" value={f.start} max={f.month || undefined} onChange={set('start')} /></label>
+        <label>Period ends (launch / event)<input type="month" placeholder="2027-04" value={f.month} onChange={set('month')} required /></label>
       </div>
       <fieldset>
         <legend>Lead (tick one or more)</legend>

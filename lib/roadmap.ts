@@ -3,10 +3,10 @@
 export const ROADMAP_OWNERS = ['Seonma', 'Enstein', 'Ivy', 'Hui Yee']
 
 export const ROADMAP_STATUSES = [
-  { key: 'idea', label: 'Idea', pill: 'nurture' },
-  { key: 'preparing', label: 'Preparing', pill: 'active' },
-  { key: 'stuck', label: 'Stuck', pill: 'overdue' },
-  { key: 'done', label: 'Done', pill: 'done' },
+  { key: 'idea', label: 'Idea' },
+  { key: 'preparing', label: 'Preparing' },
+  { key: 'stuck', label: 'Stuck' },
+  { key: 'done', label: 'Done' },
 ]
 
 type Item = { due_date: string | null; meta: Record<string, any> }

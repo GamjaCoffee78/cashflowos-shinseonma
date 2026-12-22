@@ -8,6 +8,7 @@ import { ROADMAP_OWNERS, ROADMAP_STATUSES } from '@/lib/roadmap'
 export const dynamic = 'force-dynamic'
 
 const bad = (message: string) => NextResponse.json({ ok: false, message }, { status: 400 })
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 const text = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max)
 
 export async function POST(req: Request) {
@@ -26,12 +27,29 @@ export async function POST(req: Request) {
     return error ? bad(`Couldn't delete: ${error.message}`) : done('Deleted.')
   }
 
+  // The period picker on the card: only the months change, the rest of the row
+  // is read back first so nobody else's edit is overwritten.
+  if (body?.action === 'period') {
+    const from = text(body?.start, 7)
+    const to = text(body?.month, 7)
+    if (!id) return bad('Which item?')
+    if (!MONTH.test(from) || !MONTH.test(to) || from > to) return bad('Pick a start month and an end month.')
+    const { data: row, error: readErr } = await supabase.from('records')
+      .select('meta').eq('id', id).eq('category', 'roadmap').maybeSingle()
+    if (readErr) return bad(`Couldn't read the item: ${readErr.message}`)
+    if (!row) return bad('That item is not on the roadmap any more.')
+    const { error } = await supabase.from('records')
+      .update({ due_date: `${to}-01`, meta: { ...row.meta, start: from, updated_at: new Date().toISOString() } })
+      .eq('id', id).eq('category', 'roadmap')
+    return error ? bad(`Couldn't save: ${error.message}`) : done('Saved.')
+  }
+
   const title = text(body?.title, 120)
   if (!title) return bad('Give it a name.')
   const month = text(body?.month, 7)
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return bad('Pick a month.')
+  if (!MONTH.test(month)) return bad('Pick a month.')
   const start = text(body?.start, 7)
-  if (start && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(start) || start > month)) return bad('The start month must be on or before the launch / event month.')
+  if (start && (!MONTH.test(start) || start > month)) return bad('The period must start on or before the month it ends.')
   const status = ROADMAP_STATUSES.some(s => s.key === body?.status) ? String(body.status) : 'idea'
   const picked: unknown[] = Array.isArray(body?.owners) ? body.owners : []
   const row = {

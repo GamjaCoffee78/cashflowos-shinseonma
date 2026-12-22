@@ -1357,14 +1357,21 @@ input, select, textarea { font-family: inherit; }
 .rm-card, .rm > .empty { max-width: 760px; }
 .rm-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .rm .btn.ghost.rm-on { border-color: var(--clay); background: var(--clay-tint); }
-.rm-month { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); margin: 24px 0 10px; }
 .rm-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-13); padding: 16px; margin-bottom: 12px; }
 .rm-head { display: flex; align-items: center; gap: 10px; }
 .rm-head strong { font-size: 17px; }
 .rm-head .btn { margin-left: auto; padding: 5px 12px; }
-.rm-card dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 12px 0 0; font-size: 14px; line-height: 1.5; }
+.rm-card dl { align-items: baseline; display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 12px 0 0; font-size: 14px; line-height: 1.5; }
 .rm-card dt { color: var(--ink-soft); }
 .rm-card dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.rm-period { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rm-period select { font: inherit; font-weight: 600; color: var(--ink); background: var(--card); border: 1px solid var(--line-2); border-radius: 8px; padding: 4px 8px; }
+.pill.rm-idea { background: #FCE7F3; color: #9D174D; }
+.pill.rm-preparing { background: #EDE9FE; color: #5B21B6; }
+.pill.rm-stuck { background: #FFEDD5; color: #9A3412; }
+.pill.rm-done { background: #D1FAE5; color: #065F46; }
+.rm-more { margin-top: 10px; font-size: 13px; }
+.rm-more summary { cursor: pointer; color: var(--ink-soft); font-weight: 600; }
 .rm-updated { margin: 10px 0 0; font-size: 11px; color: var(--ink-faint); }
 .rm-form { display: grid; gap: 12px; }
 .rm-form label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-soft); }
@@ -1393,10 +1400,10 @@ input, select, textarea { font-family: inherit; }
 .ry-lanes { background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px calc(100% / 12)); }
 .ry-lanes .ry-row { height: 24px; cursor: pointer; }
 .ry-lanes .ry-row:hover { background: rgba(15,23,42,.05); }
-.ry-bar { --c: var(--clay); grid-row: 1; height: 18px; margin: 0 2px; border-radius: 4px; border-left: 4px solid var(--c); background: color-mix(in srgb, var(--c) 28%, #fff); }
-.ry-bar.idea { --c: var(--ink-faint); }
-.ry-bar.stuck { --c: var(--rust); }
-.ry-bar.done { --c: #4B7A5A; }
+.ry-bar { --c: #7C3AED; grid-row: 1; height: 18px; margin: 0 2px; border-radius: 4px; border-left: 4px solid var(--c); background: color-mix(in srgb, var(--c) 32%, #fff); }
+.ry-bar.idea { --c: #EC4899; }
+.ry-bar.stuck { --c: #EA580C; }
+.ry-bar.done { --c: #059669; }
 .ry-name { grid-row: 1; z-index: 1; padding: 0 8px 0 11px; font-size: 12px; font-weight: 600; line-height: 18px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ry-bar.late { border-left: none; border-right: 4px solid var(--c); }
 .ry-name.late { text-align: right; padding: 0 11px 0 8px; }
