@@ -30,6 +30,7 @@ const MORE: MoreTab[] = [
   { href: '/calendar', label: 'Calendar', ico: '📅' },
   { href: '/content', label: 'Content', ico: '📣' },
   { href: '/tasks', label: 'Tasks', ico: '✅' },
+  { href: '/roadmap', label: 'Roadmap', ico: '🗺️' },
   { href: '/production', label: 'Production Timeline', ico: '🏭' },
   { href: '/stock', label: 'Stock', ico: '📦' },
   { href: '/social-calendar', label: 'Social Calendar', ico: '📱' },

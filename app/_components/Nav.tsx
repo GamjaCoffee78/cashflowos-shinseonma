@@ -37,6 +37,7 @@ export const NAV_GROUPS: { label: string; tabs: { href: string; label: string }[
     { href: '/calendar', label: 'Calendar' },
     { href: '/content', label: 'Content' },
     { href: '/tasks', label: 'Tasks' },
+    { href: '/roadmap', label: 'Roadmap' },
     { href: '/production', label: 'Production Timeline' },
     { href: '/stock', label: 'Stock' },
     { href: '/social-calendar', label: 'Social Calendar' },
