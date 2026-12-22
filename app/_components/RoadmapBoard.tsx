@@ -1,15 +1,15 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState, useTransition, type CSSProperties } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Rec } from '@/lib/records'
-import { ROADMAP_OWNERS, ROADMAP_STATUSES, roadmapSpan, roadmapPeople, spanLabel } from '@/lib/roadmap'
+import { ROADMAP_OWNERS, roadmapSpan, roadmapPeople, spanLabel } from '@/lib/roadmap'
 import RoadmapYear from './RoadmapYear'
 
 const dayLabel = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short' }).format(new Date(iso))
 
-export default function RoadmapBoard({ rows, thisMonth }: { rows: Rec[]; thisMonth: string }) {
+export default function RoadmapBoard({ rows, colors, thisMonth }: { rows: Rec[]; colors: Record<number, string>; thisMonth: string }) {
   const [adding, setAdding] = useState(false)
   const [who, setWho] = useState('')
   const shown = who ? rows.filter(r => roadmapPeople(r).includes(who)) : rows
@@ -25,7 +25,7 @@ export default function RoadmapBoard({ rows, thisMonth }: { rows: Rec[]; thisMon
         ))}
       </div>
 
-      {rows.length ? <RoadmapYear rows={shown} thisMonth={thisMonth} /> : null}
+      {rows.length ? <RoadmapYear rows={shown} colors={colors} thisMonth={thisMonth} /> : null}
 
       {adding ? <ItemForm onClose={() => setAdding(false)} /> : null}
 
@@ -33,44 +33,34 @@ export default function RoadmapBoard({ rows, thisMonth }: { rows: Rec[]; thisMon
         <div className="empty">{who ? `Nothing for ${who} yet.` : 'No big items yet — add the first one.'}</div>
       ) : null}
 
-      {shown.map(r => <Item key={r.id} row={r} thisMonth={thisMonth} />)}
+      {shown.map(r => <Item key={r.id} row={r} color={colors[r.id]} thisMonth={thisMonth} />)}
     </div>
   )
 }
 
-function Item({ row, thisMonth }: { row: Rec; thisMonth: string }) {
+function Item({ row, color, thisMonth }: { row: Rec; color: string; thisMonth: string }) {
   const [editing, setEditing] = useState(false)
   if (editing) return <ItemForm row={row} onClose={() => setEditing(false)} />
 
   const m = row.meta
-  const status = ROADMAP_STATUSES.find(s => s.key === row.status) ?? ROADMAP_STATUSES[0]
   const parts = ROADMAP_OWNERS.filter(o => m.parts?.[o])
   return (
-    <article className="rm-card" id={`roadmap-${row.id}`}>
+    <article className="rm-card" id={`roadmap-${row.id}`} style={{ '--c': color } as CSSProperties}>
       <div className="rm-head">
+        <i className="rm-dot" aria-hidden="true" />
         <strong>{row.title}</strong>
         <button type="button" className="btn ghost" onClick={() => setEditing(true)}>Edit</button>
       </div>
       <dl>
         <Period row={row} thisMonth={thisMonth} />
         <dt>Lead</dt><dd>{m.owners?.length ? m.owners.join(', ') : 'Not picked yet'}</dd>
-        <dt>Status</dt>
-        <dd><span className={`pill rm-${status.key}`}>{status.label}</span>{m.stuck_reason ? ` ${m.stuck_reason}` : ''}</dd>
+        {parts.length ? (
+          <><dt>Who does what</dt><dd>{parts.map(o => <div key={o}><b>{o}</b> {m.parts[o]}</div>)}</dd></>
+        ) : null}
+        <dt>Now</dt><dd>{m.now || '—'}</dd>
         <dt>Next action</dt>
         <dd>{[m.decision_date && `By ${dayLabel(m.decision_date)}`, m.decision].filter(Boolean).join('\n') || '—'}</dd>
       </dl>
-      {parts.length || m.now || m.goal ? (
-        <details className="rm-more">
-          <summary>More</summary>
-          <dl>
-            {m.now ? <><dt>Now</dt><dd>{m.now}</dd></> : null}
-            {parts.length ? (
-              <><dt>Who does what</dt><dd>{parts.map(o => <div key={o}><b>{o}</b> {m.parts[o]}</div>)}</dd></>
-            ) : null}
-            {m.goal ? <><dt>Goal</dt><dd>{m.goal}</dd></> : null}
-          </dl>
-        </details>
-      ) : null}
       {m.updated_at ? <p className="rm-updated">Updated {dayLabel(m.updated_at)}</p> : null}
     </article>
   )
@@ -83,12 +73,17 @@ function Period({ row, thisMonth }: { row: Rec; thisMonth: string }) {
   const [busy, startSave] = useTransition()
   const [error, setError] = useState('')
   const { prep, start, end } = roadmapSpan(row)
-  const firstYear = Number(thisMonth.slice(0, 4))
+  // Six months back to three years ahead, plus whatever is already picked.
+  const monthAt = (i: number) => {
+    const d = new Date(`${thisMonth}-01T00:00:00Z`)
+    d.setUTCMonth(d.getUTCMonth() + i)
+    return d.toISOString().slice(0, 7)
+  }
   const months = [...new Set([
     prep,
     start,
     end,
-    ...Array.from({ length: 48 }, (_, i) => `${firstYear + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`),
+    ...Array.from({ length: 43 }, (_, i) => monthAt(i - 6)),
   ])].filter(Boolean).sort()
 
   const save = (from: string, to: string, prepFrom = prep) =>
@@ -137,12 +132,10 @@ function ItemForm({ row, onClose }: { row?: Rec; onClose: () => void }) {
     prep: m.prep ?? '',
     start: m.start ?? '',
     month: row?.due_date?.slice(0, 7) ?? '',
-    status: row?.status ?? 'idea',
     owners: (m.owners ?? []) as string[],
     parts: (m.parts ?? {}) as Record<string, string>,
     goal: m.goal ?? '',
     now: m.now ?? '',
-    stuck_reason: m.stuck_reason ?? '',
     decision: m.decision ?? '',
     decision_date: m.decision_date ?? '',
   })
@@ -196,12 +189,6 @@ function ItemForm({ row, onClose }: { row?: Rec; onClose: () => void }) {
           </label>
         ))}
       </fieldset>
-      <label>Status
-        <select value={f.status} onChange={set('status')}>
-          {ROADMAP_STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
-        </select>
-      </label>
-      {f.status === 'stuck' ? <label>Stuck on<input value={f.stuck_reason} onChange={set('stuck_reason')} maxLength={200} /></label> : null}
       <label>Goal<input value={f.goal} onChange={set('goal')} maxLength={200} /></label>
       <label>What is happening now<textarea rows={5} value={f.now} onChange={set('now')} maxLength={3000} /></label>
       <label>Next action<textarea rows={5} value={f.decision} onChange={set('decision')} maxLength={3000} /></label>
