@@ -34,12 +34,14 @@ export async function POST(req: Request) {
     const to = text(body?.month, 7)
     if (!id) return bad('Which item?')
     if (!MONTH.test(from) || !MONTH.test(to) || from > to) return bad('Pick a start month and an end month.')
+    const prep = text(body?.prep, 7)
+    if (prep && (!MONTH.test(prep) || prep >= from)) return bad('Prep must start before the period.')
     const { data: row, error: readErr } = await supabase.from('records')
       .select('meta').eq('id', id).eq('category', 'roadmap').maybeSingle()
     if (readErr) return bad(`Couldn't read the item: ${readErr.message}`)
     if (!row) return bad('That item is not on the roadmap any more.')
     const { error } = await supabase.from('records')
-      .update({ due_date: `${to}-01`, meta: { ...row.meta, start: from, updated_at: new Date().toISOString() } })
+      .update({ due_date: `${to}-01`, meta: { ...row.meta, prep, start: from, updated_at: new Date().toISOString() } })
       .eq('id', id).eq('category', 'roadmap')
     return error ? bad(`Couldn't save: ${error.message}`) : done('Saved.')
   }
@@ -50,6 +52,8 @@ export async function POST(req: Request) {
   if (!MONTH.test(month)) return bad('Pick a month.')
   const start = text(body?.start, 7)
   if (start && (!MONTH.test(start) || start > month)) return bad('The period must start on or before the month it ends.')
+  const prep = text(body?.prep, 7)
+  if (prep && (!MONTH.test(prep) || prep >= (start || month))) return bad('Prep must start before the period.')
   const status = ROADMAP_STATUSES.some(s => s.key === body?.status) ? String(body.status) : 'idea'
   const picked: unknown[] = Array.isArray(body?.owners) ? body.owners : []
   const row = {
@@ -58,6 +62,7 @@ export async function POST(req: Request) {
     due_date: `${month}-01`,
     meta: {
       owners: ROADMAP_OWNERS.filter(o => picked.includes(o)),
+      prep,
       start,
       // What each person does; blank = not involved.
       parts: Object.fromEntries(ROADMAP_OWNERS.map(o => [o, text(body?.parts?.[o], 200)]).filter(([, v]) => v)),

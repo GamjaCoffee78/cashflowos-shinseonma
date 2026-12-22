@@ -11,11 +11,13 @@ export const ROADMAP_STATUSES = [
 
 type Item = { due_date: string | null; meta: Record<string, any> }
 
-// First and last month ('YYYY-MM'). No start picked = a one-month item.
-export function roadmapSpan(r: Item): { start: string; end: string } {
+// start–end = when it really happens ('YYYY-MM'; no start picked = one month).
+// prep = the month the team starts preparing, before start; '' = none.
+export function roadmapSpan(r: Item): { prep: string; start: string; end: string } {
   const end = r.due_date?.slice(0, 7) ?? ''
   const start = r.meta.start && r.meta.start <= end ? r.meta.start : end
-  return { start, end }
+  const prep = r.meta.prep && r.meta.prep < start ? r.meta.prep : ''
+  return { prep, start, end }
 }
 
 // Everyone involved: the leads, plus anyone who has a part written down.

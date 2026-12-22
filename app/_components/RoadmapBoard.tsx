@@ -52,7 +52,7 @@ function Item({ row, thisMonth }: { row: Rec; thisMonth: string }) {
         <button type="button" className="btn ghost" onClick={() => setEditing(true)}>Edit</button>
       </div>
       <dl>
-        <dt>Period</dt><dd><Period row={row} thisMonth={thisMonth} /></dd>
+        <Period row={row} thisMonth={thisMonth} />
         <dt>Lead</dt><dd>{m.owners?.length ? m.owners.join(', ') : 'Not picked yet'}</dd>
         <dt>Status</dt>
         <dd><span className={`pill rm-${status.key}`}>{status.label}</span>{m.stuck_reason ? ` ${m.stuck_reason}` : ''}</dd>
@@ -76,41 +76,54 @@ function Item({ row, thisMonth }: { row: Rec; thisMonth: string }) {
   )
 }
 
-// First and last month, changed right on the card; each pick saves by itself.
+// When it happens, and when preparing starts. Changed right on the card; each
+// pick saves by itself.
 function Period({ row, thisMonth }: { row: Rec; thisMonth: string }) {
   const router = useRouter()
   const [busy, startSave] = useTransition()
   const [error, setError] = useState('')
-  const { start, end } = roadmapSpan(row)
+  const { prep, start, end } = roadmapSpan(row)
   const firstYear = Number(thisMonth.slice(0, 4))
   const months = [...new Set([
+    prep,
     start,
     end,
     ...Array.from({ length: 48 }, (_, i) => `${firstYear + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`),
   ])].filter(Boolean).sort()
 
-  const save = (from: string, to: string) =>
+  const save = (from: string, to: string, prepFrom = prep) =>
     startSave(async () => {
       setError('')
       const out = await fetch('/api/roadmap', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'period', id: row.id, start: from, month: to }),
+        body: JSON.stringify({ action: 'period', id: row.id, start: from, month: to, prep: prepFrom < from ? prepFrom : '' }),
       }).then(r => r.json()).catch(() => null)
       if (!out?.ok) return setError(out?.message ?? "Couldn't save. Try again.")
       router.refresh()
     })
-  const options = months.map(m => <option key={m} value={m}>{spanLabel(m, m)}</option>)
+  const option = (m: string) => <option key={m} value={m}>{spanLabel(m, m)}</option>
+  const options = months.map(option)
 
   return (
-    <span className="rm-period">
+    <>
+    <dt>Period</dt>
+    <dd className="rm-period">
       {/* Picking a start after the end (or the reverse) moves the other one along. */}
       <select aria-label="Period starts" value={start} disabled={busy} onChange={e => save(e.target.value, e.target.value > end ? e.target.value : end)}>{options}</select>
       <span>to</span>
       <select aria-label="Period ends" value={end} disabled={busy} onChange={e => save(e.target.value < start ? e.target.value : start, e.target.value)}>{options}</select>
       {busy ? <small>Saving…</small> : null}
       {error ? <small className="rm-error">{error}</small> : null}
-    </span>
+    </dd>
+    <dt>Prep from</dt>
+    <dd className="rm-period">
+      <select aria-label="Prep from" value={prep} disabled={busy} onChange={e => save(start, end, e.target.value)}>
+        <option value="">No prep</option>
+        {months.filter(m => m < start).map(option)}
+      </select>
+    </dd>
+    </>
   )
 }
 
@@ -121,6 +134,7 @@ function ItemForm({ row, onClose }: { row?: Rec; onClose: () => void }) {
   const m = row?.meta ?? {}
   const [f, setF] = useState({
     title: row?.title ?? '',
+    prep: m.prep ?? '',
     start: m.start ?? '',
     month: row?.due_date?.slice(0, 7) ?? '',
     status: row?.status ?? 'idea',
@@ -155,6 +169,7 @@ function ItemForm({ row, onClose }: { row?: Rec; onClose: () => void }) {
     <form className="rm-card rm-form" onSubmit={e => { e.preventDefault(); send({ ...f, id: row?.id }) }}>
       <label>Big item<input value={f.title} onChange={set('title')} required maxLength={120} /></label>
       <div className="rm-two">
+        <label>Prep from (optional)<input type="month" placeholder="2027-01" value={f.prep} onChange={set('prep')} /></label>
         <label>Period starts<input type="month" placeholder="2027-01" value={f.start} max={f.month || undefined} onChange={set('start')} /></label>
         <label>Period ends (launch / event)<input type="month" placeholder="2027-04" value={f.month} onChange={set('month')} required /></label>
       </div>
