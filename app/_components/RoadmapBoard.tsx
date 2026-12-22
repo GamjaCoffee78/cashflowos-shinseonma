@@ -62,7 +62,7 @@ function Item({ row }: { row: Rec }) {
         <dt>Now</dt><dd>{m.now || '—'}</dd>
         {m.stuck_reason ? <><dt>Stuck on</dt><dd>{m.stuck_reason}</dd></> : null}
         {m.decision || m.decision_date ? (
-          <><dt>Next decision</dt><dd>{[m.decision_date && dayLabel(m.decision_date), m.decision].filter(Boolean).join(' · ')}</dd></>
+          <><dt>Next action</dt><dd>{[m.decision_date && `By ${dayLabel(m.decision_date)}`, m.decision].filter(Boolean).join('\n')}</dd></>
         ) : null}
       </dl>
       {m.updated_at ? <p className="rm-updated">Updated {dayLabel(m.updated_at)}</p> : null}
@@ -129,9 +129,9 @@ function ItemForm({ row, onClose }: { row?: Rec; onClose: () => void }) {
       </label>
       {f.status === 'stuck' ? <label>Stuck on<input value={f.stuck_reason} onChange={set('stuck_reason')} maxLength={200} /></label> : null}
       <label>Goal<input value={f.goal} onChange={set('goal')} maxLength={200} /></label>
-      <label>What is happening now<input value={f.now} onChange={set('now')} maxLength={200} /></label>
-      <label>Next decision<input value={f.decision} onChange={set('decision')} maxLength={200} /></label>
-      <label>Decide by<input type="date" value={f.decision_date} onChange={set('decision_date')} /></label>
+      <label>What is happening now<textarea rows={5} value={f.now} onChange={set('now')} maxLength={3000} /></label>
+      <label>Next action<textarea rows={5} value={f.decision} onChange={set('decision')} maxLength={3000} /></label>
+      <label>Do by<input type="date" value={f.decision_date} onChange={set('decision_date')} /></label>
       {error ? <p className="rm-error">{error}</p> : null}
       <div className="rm-bar">
         <button type="submit" className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>

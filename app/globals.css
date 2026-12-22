@@ -1361,13 +1361,14 @@ input, select, textarea { font-family: inherit; }
 .rm-head { display: flex; align-items: center; gap: 10px; }
 .rm-head strong { font-size: 17px; }
 .rm-head .btn { margin-left: auto; padding: 5px 12px; }
-.rm-card dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 12px 0 0; font-size: 14px; }
+.rm-card dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 12px 0 0; font-size: 14px; line-height: 1.5; }
 .rm-card dt { color: var(--ink-soft); }
-.rm-card dd { margin: 0; overflow-wrap: anywhere; }
+.rm-card dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .rm-updated { margin: 10px 0 0; font-size: 11px; color: var(--ink-faint); }
 .rm-form { display: grid; gap: 12px; }
 .rm-form label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-soft); }
-.rm-form input:not([type='checkbox']), .rm-form select { font: inherit; font-size: 15px; color: var(--ink); background: var(--card); border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 11px; min-width: 0; }
+.rm-form input:not([type='checkbox']), .rm-form select, .rm-form textarea { font: inherit; font-size: 15px; color: var(--ink); background: var(--card); border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 11px; min-width: 0; }
+.rm-form textarea { resize: vertical; line-height: 1.5; }
 .rm-form fieldset { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 14px; }
 .rm-form legend { font-size: 13px; color: var(--ink-soft); margin-bottom: 6px; }
 .rm-form .rm-check { display: flex; align-items: center; gap: 6px; font-size: 15px; color: var(--ink); }

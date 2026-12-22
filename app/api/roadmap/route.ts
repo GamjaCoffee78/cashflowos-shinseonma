@@ -39,9 +39,10 @@ export async function POST(req: Request) {
     meta: {
       owners: ROADMAP_OWNERS.filter(o => picked.includes(o)),
       goal: text(body?.goal, 200),
-      now: text(body?.now, 200),
+      now: text(body?.now, 3000),
       stuck_reason: status === 'stuck' ? text(body?.stuck_reason, 200) : '',
-      decision: text(body?.decision, 200),
+      // Shown as "Next action" / "Do by"; the keys keep their first name.
+      decision: text(body?.decision, 3000),
       decision_date: /^\d{4}-\d{2}-\d{2}$/.test(body?.decision_date) ? body.decision_date : '',
       updated_at: new Date().toISOString(),
     },
