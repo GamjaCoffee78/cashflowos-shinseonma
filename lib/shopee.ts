@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { supabase, supabaseConfigured } from './supabase'
+import { fillPayouts } from './payouts'
 import { todayISO, type Rec } from './records'
 import { ABANG } from '@/abang/config'
 import { daysAgoISO, addDays, num } from './ads-daily'
@@ -295,6 +296,22 @@ async function escrowNet(shopId: number, token: string, sns: string[], stopAt: n
   return out
 }
 
+// One round of the payout back-fill for a shop (see lib/payouts.ts).
+export async function fillShopeePayouts(region: string, before?: number) {
+  if (!shopeeConfigured) throw new Error('Shopee keys are not set in Vercel.')
+  const shop = (await authorisedShops()).find(s => (s.region || '').toUpperCase() === region)
+  if (!shop) throw new Error(`No Shopee ${region} shop is linked.`)
+  return fillPayouts({
+    category: CATEGORY, region, before,
+    lookup: async meta => {
+      const body = await call(shopUrl('/api/v2/payment/get_escrow_detail', shop.shop_id, shop.access_token, { order_sn: String(meta.shopee_order_id) }))
+      const v = body.response?.order_income?.escrow_amount ?? body.response?.escrow_amount
+      // 0 is a real answer once an order is finished (fully refunded).
+      return v == null || (num(v) === 0 && meta.shopee_status !== 'COMPLETED') ? null : num(v)
+    },
+  })
+}
+
 // Each tab shows ONE shop, and says which currency it is in, so a plain '$'
 // is unambiguous there and reads more cleanly than 'S$'.
 const SYMBOL: Record<string, string> = { MYR: 'RM', SGD: '$', THB: '฿', IDR: 'Rp', PHP: '₱', VND: '₫', TWD: 'NT$', BRL: 'R$' }
@@ -412,7 +429,7 @@ export async function syncShopee(opts: { days?: number; until?: number; dryRun?:
         amount: num(r.amount),
         status: String(r.meta.shopee_status || ''),
         items: String(r.meta.items || ''),
-        net: r.meta.net ? num(r.meta.net) : undefined,
+        net: r.meta.net != null ? num(r.meta.net) : undefined,
         state: String(r.meta.state || ''),
       })
     }
@@ -549,7 +566,7 @@ export function shopeeOrders(rows: Rec[], region: string): ShopeeRow[] {
       buyer: String(r.meta.customer || ''),
       items: String(r.meta.items || ''),
       amount: num(r.amount),
-      net: r.meta.net ? num(r.meta.net) : undefined,
+      net: r.meta.net != null ? num(r.meta.net) : undefined,
       status: String(r.meta.shopee_status || ''),
       currency: String(r.meta.currency || ''),
       state: String(r.meta.state || ''),

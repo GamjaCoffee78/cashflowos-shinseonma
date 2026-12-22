@@ -35,6 +35,7 @@ export default async function TikTokShop() {
     amount: Number(r.amount || 0),
     currency: String(r.meta?.currency ?? ''),
     status: String(r.meta?.tiktok_status ?? ''),
+    net: r.meta?.net != null ? Number(r.meta.net) : undefined,
   }))
   const cur = rows.find(r => r.currency)?.currency || 'MYR'
   const months = await fetchTikTokMonths('2020-01-01')
@@ -50,6 +51,7 @@ export default async function TikTokShop() {
       money={money}
       statusOf={statusOf}
       today={todayISO()}
+      cutBy="TikTok"
       toolbar={tiktokShopConfigured && <SyncNow source="tiktok_shop" label={<><TikTokIcon />Sync now</>} hint="Asking TikTok Shop for the latest orders…" />}
       empty={
         !tiktokShopConfigured ? (

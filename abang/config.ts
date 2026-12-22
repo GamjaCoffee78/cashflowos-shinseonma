@@ -209,6 +209,8 @@ export const ABANG = {
    * TikTok Shop and Website tabs. `liveFrom` is the first month those tabs hold
    * in full; earlier years still show the owner sheet's figures.
    *
+   * Amounts are what you RECEIVE, after marketplace charges (lib/payouts.ts).
+   *
    * `sgdToMyr` turns Shopee SG into Ringgit so there can be one total. It is
    * ONE fixed rate for every month (mid-market, 15 Dec 2026) — update it here.
    */

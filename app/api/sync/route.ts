@@ -4,8 +4,8 @@ import { syncAll } from '@/lib/sync-all'
 import { syncTikTokAds } from '@/lib/tiktok-ads'
 import { syncMetaAds } from '@/lib/meta-ads'
 import { syncCalendar } from '@/lib/calendar'
-import { syncShopee } from '@/lib/shopee'
-import { syncTikTokShop } from '@/lib/tiktok-shop'
+import { syncShopee, fillShopeePayouts } from '@/lib/shopee'
+import { syncTikTokShop, fillTikTokPayouts } from '@/lib/tiktok-shop'
 import { syncShopify } from '@/lib/shopify'
 
 // The "Sync now" endpoint behind every button: POST { source } → runs the
@@ -40,6 +40,22 @@ export async function POST(req: Request) {
     // whole app agrees the moment the sync finishes.
     revalidatePath('/', 'layout')
     return NextResponse.json(result)
+  }
+
+  // One round of "what did I actually receive?" for one shop. The button on the
+  // Ecomm tab calls this again with `next` until it comes back null.
+  if (body?.source === 'payouts') {
+    const before = Number(body.before) > 0 ? Number(body.before) : undefined
+    try {
+      const r = body.shop === 'TIKTOK' ? await fillTikTokPayouts(before)
+        : body.shop === 'MY' || body.shop === 'SG' ? await fillShopeePayouts(body.shop, before)
+        : null
+      if (!r) return NextResponse.json({ ok: false, message: 'Unknown shop.' }, { status: 400 })
+      revalidatePath('/ecomm-sales')
+      return NextResponse.json({ ok: !r.error, message: r.error ?? '', ...r })
+    } catch (e) {
+      return NextResponse.json({ ok: false, message: String((e as Error)?.message || e).slice(0, 300) })
+    }
   }
 
   const source = SOURCES[body?.source as keyof typeof SOURCES]

@@ -2,15 +2,18 @@
 //
 // From ABANG.ecomm.liveFrom on, the figures are the ORDERS behind the four shop
 // tabs (Shopee MY, Shopee SG, TikTok Shop, Website), added up per month with the
-// same functions those tabs use, so the two can't disagree. Shopee SG is in
+// from the same rows those tabs show, so the two can't disagree. Shopee SG is in
 // Singapore dollars and is converted at ABANG.ecomm.sgdToMyr.
 // (Owner's call, 2026-12-22: the owner sheet lagged months behind.)
 //
 // Before liveFrom the shops hold only scraps, so those years keep the owner
 // sheet's rows: cash_in whose meta.group names one of the ECOMM_CHANNELS. The
-// two sources never overlap, so no month is counted twice. They do measure
-// different things: orders = what buyers paid; the sheet = the payout after fees.
-// So this tab no longer adds up to Cash In, which is still the sheet.
+// two sources never overlap, so no month is counted twice.
+// LIVE AMOUNTS ARE WHAT YOU RECEIVE, after the marketplace's charges: the real
+// payout per order (meta.net) where we have it, the rest at the share that shop
+// has kept so far — see lib/payouts.ts. A shop with no payouts yet stays before
+// charges and the page says so. Website is the full order: its Fiuu charge is
+// about 1% and the owner said to ignore it. Cash In is still the sheet, so they can differ.
 //
 // Seller rows are NOT here: they have their own tab (app/sellers).
 //
@@ -20,11 +23,11 @@ import Link from 'next/link'
 import { getRecords, rm, todayISO, type Rec, type ChannelTrend as Trend } from '@/lib/records'
 import { ECOMM_CHANNELS, isEcomm, isWaiting, groupOf, salesYears } from '@/lib/ecomm'
 import { ABANG } from '@/abang/config'
-import { fetchShopeeMonths } from '@/lib/shopee'
-import { fetchTikTokMonths } from '@/lib/tiktok-shop'
+import { monthsWithPayout, received } from '@/lib/payouts'
 import { fetchShopifyMonths } from '@/lib/shopify'
 import Empty from '@/app/_components/Empty'
 import Stat from '@/app/_components/Stat'
+import GetPayouts from '@/app/_components/GetPayouts'
 import ChannelTrend from '@/app/_components/ChannelTrend'
 
 export const dynamic = 'force-dynamic'
@@ -107,15 +110,18 @@ export default async function EcommSales({
   const { y } = await searchParams
   const [all, my, sg, tiktok, website] = await Promise.all([
     getRecords(),
-    fetchShopeeMonths('MY', liveFrom),
-    fetchShopeeMonths('SG', liveFrom),
-    fetchTikTokMonths(liveFrom),
+    monthsWithPayout('shopee_order', liveFrom, 'MY'),
+    monthsWithPayout('shopee_order', liveFrom, 'SG'),
+    monthsWithPayout('tiktok_order', liveFrom),
     fetchShopifyMonths(),
   ])
+  const paid = [
+    { name: 'Shopee MY', shop: 'MY' as const, ...received(my) },
+    { name: 'Shopee SG', shop: 'SG' as const, ...received(sg) },
+    { name: 'TikTok Shop', shop: 'TIKTOK' as const, ...received(tiktok) },
+  ]
   const live = [
-    ...liveRows('Shopee MY', my),
-    ...liveRows('Shopee SG', sg, sgdToMyr),
-    ...liveRows('TikTok Shop', tiktok),
+    ...paid.flatMap(p => liveRows(p.name, p.months, p.shop === 'SG' ? sgdToMyr : 1)),
     ...liveRows('Website', website),
   ]
   // The sheet's marketplace sales, only for the time before the live orders.
@@ -154,6 +160,11 @@ export default async function EcommSales({
     })
     .sort((a, b) => b.sales - a.sales || a.name.localeCompare(b.name))
 
+  const showsLive = showAll || year >= liveFrom.slice(0, 4)
+  const n = (v: number) => v.toLocaleString('en-MY')
+  const unpaid = paid.filter(p => p.known < p.orders).map(p => ({ shop: p.shop, missing: p.orders - p.known }))
+  // "≈" on any figure that isn't fully made of real payouts.
+  const approx = new Set(showsLive ? paid.filter(p => p.known < p.orders).map(p => p.name) : [])
   const totalSales = total(rows)
   const waitingAmt = total(rows.filter(isWaiting))
   const paidAmt = total(rows.filter(r => !isWaiting(r)))
@@ -199,12 +210,11 @@ export default async function EcommSales({
         Shopee MY, Shopee SG, TikTok Shop and Website — sales
         {showAll ? ' across every year' : ` in ${year}`}.{' '}
         {!showAll && year < liveFrom.slice(0, 4) ? (
-          <>From the owner sheet: payouts after marketplace fees.</>
+          <>From the owner sheet: payouts after marketplace charges.</>
         ) : (
           <>
-            Live from the four shop tabs: what buyers paid, before marketplace fees. Shopee SG is converted at
-            S$1 = RM{sgdToMyr}.{showAll ? ` Before ${liveFrom.slice(0, 4)} it is the owner sheet's payouts, after fees.` : ''}{' '}
-            Cash In still follows the owner sheet, so the two won&apos;t match.
+            What you receive after charges, from your live orders. Shopee SG is converted at S$1 = RM{sgdToMyr}.
+            {showAll ? ` Before ${liveFrom.slice(0, 4)} it is the owner sheet's payouts.` : ''}
           </>
         )}
       </p>
@@ -233,10 +243,31 @@ export default async function EcommSales({
         </nav>
       ) : null}
 
+      {showsLive ? (
+        <>
+          <ul className="cap">
+            {paid.filter(p => p.orders > 0).map(p => (
+              <li key={p.shop}>
+                <b>{p.name}</b>:{' '}
+                {p.keep == null
+                  ? 'still BEFORE charges, no payouts fetched yet'
+                  : p.known === p.orders
+                    ? 'real payout for every order'
+                    : `${n(p.known)} of ${n(p.orders)} orders have the real payout; the rest are estimated at ${Math.round(p.keep * 100)}% of the sale`}
+              </li>
+            ))}
+            {website.length > 0 ? (
+              <li><b>Website</b>: the full order amount</li>
+            ) : null}
+          </ul>
+          {unpaid.length > 0 ? <GetPayouts shops={unpaid} /> : null}
+        </>
+      ) : null}
+
       <p className="rowlabel">Sales by channel</p>
       <div className="grid">
-        {groups.map(g => <Stat key={g.name} label={g.name} value={rm(g.sales)} />)}
-        <Stat label="Total sales" value={rm(totalSales)} />
+        {groups.map(g => <Stat key={g.name} label={g.name} value={`${approx.has(g.name) ? '≈ ' : ''}${rm(g.sales)}`} />)}
+        <Stat label="Total sales" value={`${groups.some(g => approx.has(g.name)) ? '≈ ' : ''}${rm(totalSales)}`} />
       </div>
 
       {/* Live orders are all paid, so this only shows when a sheet row is waiting. */}

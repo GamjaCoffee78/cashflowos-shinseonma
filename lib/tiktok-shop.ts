@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto'
 import { supabase, supabaseConfigured } from './supabase'
+import { fillPayouts } from './payouts'
 import { todayISO, type Rec } from './records'
 import { daysAgoISO, addDays, num } from './ads-daily'
 
@@ -240,7 +241,7 @@ export function money(n: number, currency: string): string {
   return `${s} ${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim()
 }
 
-function toRecord(o: TikTokOrder, shop: { label: string; id: string; region: string }) {
+function toRecord(o: TikTokOrder, shop: { label: string; id: string; region: string }, net?: number) {
   const parts = o.items.map(i => `${i.qty}× ${shortName(i.name) || 'item'}${i.variation ? ` (${i.variation})` : ''}`)
   const label = parts.slice(0, 2).join(', ') + (parts.length > 2 ? ` +${parts.length - 2} more` : '')
   const qty = o.items.reduce((s, i) => s + i.qty, 0)
@@ -261,12 +262,34 @@ function toRecord(o: TikTokOrder, shop: { label: string; id: string; region: str
       customer: o.buyer || undefined,
       tiktok_order_id: o.id,
       tiktok_status: o.status,
+      net,                         // payout after TikTok's charges, once known
       items: o.items
         .map(i => `${i.qty}× ${shortName(i.name)}${i.variation ? ` (${i.variation})` : ''} @ ${SYMBOL[o.currency] || o.currency}${i.price}`)
         .join('; '),
       synced_at: new Date().toISOString(),
     },
   }
+}
+
+// One round of the payout back-fill (see lib/payouts.ts). TikTok settles an order
+// only once it is COMPLETED. Needs the app's "Finance Information" permission.
+export async function fillTikTokPayouts(before?: number) {
+  if (!tiktokShopConfigured) throw new Error('TikTok Shop keys are not set in Vercel.')
+  const shops = await authorisedShops()
+  if (!shops.length) throw new Error('No TikTok shop is linked.')
+  return fillPayouts({
+    category: CATEGORY, before,
+    status: { key: 'tiktok_status', value: 'COMPLETED' },
+    lookup: async meta => {
+      const shop = shops.find(s => s.shop_id === String(meta.shop_id)) ?? shops[0]
+      const d = await call(`/finance/202501/orders/${meta.tiktok_order_id}/statement_transactions`, {
+        token: shop.access_token,
+        params: shop.cipher ? { shop_cipher: shop.cipher } : {},
+      })
+      const v = d.settlement_amount
+      return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v)
+    },
+  })
 }
 
 // ---- 6) The sync the cron and the Sync now button call. ----
@@ -304,7 +327,7 @@ export async function syncTikTokShop(opts: { days?: number; until?: number; dryR
       .lte('due_date', to)
       .limit(5000)
     if (error) throw new Error(`could not read existing TikTok orders: ${error.message}`)
-    const existing = new Map<string, { id: number; amount: number; status: string; items: string }>()
+    const existing = new Map<string, { id: number; amount: number; status: string; items: string; net?: number }>()
     for (const r of data ?? []) {
       if (!r.meta?.tiktok_order_id) continue
       existing.set(String(r.meta.tiktok_order_id), {
@@ -312,13 +335,14 @@ export async function syncTikTokShop(opts: { days?: number; until?: number; dryR
         amount: num(r.amount),
         status: String(r.meta.tiktok_status || ''),
         items: String(r.meta.items || ''),
+        net: r.meta.net != null ? num(r.meta.net) : undefined,
       })
     }
 
     const toInsert: any[] = []
     for (const o of orders) {
-      const row = toRecord(o, stamp)
       const was = existing.get(o.id)
+      const row = toRecord(o, stamp, was?.net)
       if (!was) { toInsert.push(row); continue }
       if (was.status === o.status && Math.abs(was.amount - o.total) < 0.005 && was.items === row.meta.items) { unchanged++; continue }
       const { error } = await supabase.from('records').update(row).eq('id', was.id)
