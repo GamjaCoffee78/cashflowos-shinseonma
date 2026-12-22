@@ -44,6 +44,18 @@ export type Shipping = {
   fuelEast: number
   rows: { kg: number; west: number; east: number; sheet?: number }[]
   notes: string[]
+  plan?: Plan
+}
+// Subsidy levels by order size, worked out on an average basket: what products
+// cost as a share of the order, how heavy an order is, and packing per parcel.
+export type Plan = {
+  channel: string    // whose fees apply; its orders go to East Malaysia
+  target: number
+  costPct: number
+  gramsPerRm: number
+  pack: number
+  voucher: boolean   // count the channel's referral voucher
+  levels: { from: number; pay: number }[]
 }
 export type Costing = { shipping?: Shipping;  supplies: number; sgd: number; target: number; products: Product[]; channels: Channel[]; deals: Deal[] }
 
@@ -57,6 +69,22 @@ const perOrder = (t: PerOrder | undefined, product: string, qty: number) =>
 // What one parcel really costs: price + fuel, then SST on both.
 export const parcel = (s: Shipping, kg: number, to: 'west' | 'east', price: number) =>
   (price + (to === 'west' ? s.fuelWest : s.fuelEast) * kg) * (1 + s.sst / 100)
+
+export function planLevel(d: Costing, at: number, pay: number) {
+  const h = d.shipping!, p = h.plan!, c = d.channels.find(x => x.k === p.channel)
+  const fees = (c?.fees ?? []).reduce((s, f) => s + (at * f.pct / 100 + (f.flat ?? 0)) * (1 + (f.tax ?? 0) / 100), 0)
+  const voucher = p.voucher && c?.refer && at >= c.refer.from ? c.refer.cost : 0
+  const before = at * (1 - p.costPct / 100) - fees - voucher - p.pack
+  const kg = at * p.gramsPerRm / 1000
+  const row = h.rows.find(r => r.kg >= kg - 1e-9)
+  const courier = row ? parcel(h, row.kg, 'east', row.east) : null
+  return {
+    kg, courier,
+    margin: at > 0 ? (before - pay) / at : 0,
+    most: Math.max(0, before - at * p.target / 100),
+    customer: courier === null ? null : Math.max(0, courier - pay),
+  }
+}
 
 export const unitCost = (d: Costing, p: Product, supplies: boolean) =>
   (p.make + p.pack + p.ship) * (supplies ? 1 + d.supplies / 100 : 1)
@@ -148,6 +176,9 @@ export function checkCosting(x: any): string | null {
   if (h !== undefined && !(name(h?.courier) && typeof h.asOf === 'string' && h.asOf.length <= 80 && [h.sst, h.fuelWest, h.fuelEast].every(num) &&
     list(h.rows, 60) && h.rows.every((r: any) => [r?.kg, r?.west, r?.east].every(num) && optNum(r.sheet)) &&
     list(h.notes, 20) && h.notes.every((t: any) => typeof t === 'string' && t.length <= 400))) return 'Check the shipping rates.'
+  const pl = h?.plan
+  if (pl !== undefined && !(name(pl?.channel) && [pl.target, pl.costPct, pl.gramsPerRm, pl.pack].every(num) && typeof pl.voucher === 'boolean' &&
+    list(pl.levels, 20) && pl.levels.every((l: any) => num(l?.from) && num(l?.pay)))) return 'Check the East Malaysia subsidy levels.'
   for (const b of x.deals) if (!name(b?.n) || ![b.kg, b.pack, b.price, b.cost].every(num)) return `Check the bulk deal ${b?.n || ''}.`
   return null
 }

@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
-import { SIZES, calc, parcel, priceFor, rate, unitCost, type Channel, type Costing as Data, type LineKind } from '@/lib/costing'
+import { SIZES, calc, parcel, planLevel, priceFor, rate, unitCost, type Channel, type Costing as Data, type LineKind } from '@/lib/costing'
 import s from './costing.module.css'
 
 type Tab = 'compare' | 'costs' | 'fees' | 'shipping' | 'bulk'
@@ -280,6 +280,7 @@ function Shipping({ d, edit }: { d: Data; edit: (fn: (x: Data) => void) => void 
       </table></div>
       <p className="cap">In RM. Below the order total, the customer pays the shipping. These amounts are used in Compare.</p>
     </> : null}
+    {h?.plan ? <Levels d={d} edit={edit} /> : null}
     {h ? <>
       <h2 className={s.h}>{h.courier} rates</h2>
       <p className="cap">{h.asOf}. RM per parcel, sent from West Malaysia. This table is for looking up; it does not change the profits.</p>
@@ -304,6 +305,37 @@ function Shipping({ d, edit }: { d: Data; edit: (fn: (x: Data) => void) => void 
       </div>
       <ul className={s.notes}>{h.notes.map(t => <li key={t}>{t}</li>)}</ul>
     </> : null}
+  </>
+}
+
+function Levels({ d, edit }: { d: Data; edit: (fn: (x: Data) => void) => void }) {
+  const p = d.shipping!.plan!
+  const set = (fn: (x: NonNullable<NonNullable<Data['shipping']>['plan']>) => void) => edit(x => fn(x.shipping!.plan!))
+  const refer = d.channels.find(c => c.k === p.channel)?.refer
+  return <>
+    <h2 className={s.h}>Suggested levels for East Malaysia</h2>
+    <p className="cap">A plan to try. It is not used in Compare and is not on your website. Amounts are the total taken off shipping, with SST.</p>
+    <div className={s.scroll}><table className={`${s.costs} ${s.rates}`}>
+      <thead><tr><th>Order from (RM)</th><th>Okmaya pays (RM)</th><th>Your margin</th><th>Most you can pay for {p.target}%</th><th>Average parcel</th><th>Customer pays</th></tr></thead>
+      <tbody>{p.levels.map((l, i) => {
+        const r = planLevel(d, l.from, l.pay), ok = Math.round(r.margin * 100) >= p.target
+        return <tr key={i}>
+          <td><Num value={l.from} step={10} label={`Level ${i + 1}, order from`} onChange={v => set(x => { x.levels[i].from = v })} /></td>
+          <td><Num value={l.pay} step={0.5} label={`Level ${i + 1}, Okmaya pays`} onChange={v => set(x => { x.levels[i].pay = v })} /></td>
+          <td className={s.fig}>{Math.round(r.margin * 100)}%{ok ? '' : ', below target'}</td>
+          <td>{rm(r.most)}</td>
+          <td>{r.kg.toFixed(1)} kg</td>
+          <td>{r.customer === null ? 'No rate' : rm(r.customer)}</td>
+        </tr>
+      })}</tbody>
+    </table></div>
+    <div className={s.bar}>
+      <label><span>Target margin %</span><Num value={p.target} step={1} max={100} onChange={v => set(x => { x.target = v })} /></label>
+      <label><span>Product cost, % of order</span><Num value={p.costPct} step={0.1} max={100} onChange={v => set(x => { x.costPct = v })} /></label>
+      <label><span>Weight per RM1 (g)</span><Num value={p.gramsPerRm} step={0.1} onChange={v => set(x => { x.gramsPerRm = v })} /></label>
+      <label><span>Packing per parcel (RM)</span><Num value={p.pack} step={0.05} onChange={v => set(x => { x.pack = v })} /></label>
+    </div>
+    {refer ? <label className={s.tick}><input type="checkbox" checked={p.voucher} onChange={e => { const v = e.target.checked; set(x => { x.voucher = v }) }} /> Customer uses the {rm(refer.cost)} referral voucher</label> : null}
   </>
 }
 

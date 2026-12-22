@@ -54,6 +54,8 @@
 .costs .num { width: 88px; }
 .rates { min-width: 700px; max-width: 900px; margin-bottom: 8px; }
 .rates th[colspan] { color: var(--ink); border-bottom: 1px solid var(--line-2); }
+.tick { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
+.tick input { width: 20px; height: 20px; accent-color: var(--clay); }
 .notes { margin: 4px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--ink-soft); max-width: 75ch; }
 .fig { white-space: nowrap; font-weight: 600; }
 .fees { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 28px 36px; }
