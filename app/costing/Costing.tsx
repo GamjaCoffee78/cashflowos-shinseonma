@@ -1,10 +1,10 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
-import { SIZES, calc, priceFor, rate, unitCost, type Channel, type Costing as Data, type LineKind } from '@/lib/costing'
+import { SIZES, calc, parcel, priceFor, rate, unitCost, type Channel, type Costing as Data, type LineKind } from '@/lib/costing'
 import s from './costing.module.css'
 
-type Tab = 'compare' | 'costs' | 'fees' | 'bulk'
-const TABS: [Tab, string][] = [['compare', 'Compare'], ['costs', 'Product costs'], ['fees', 'Channel fees'], ['bulk', 'Bulk deals']]
+type Tab = 'compare' | 'costs' | 'fees' | 'shipping' | 'bulk'
+const TABS: [Tab, string][] = [['compare', 'Compare'], ['costs', 'Product costs'], ['fees', 'Channel fees'], ['shipping', 'Shipping'], ['bulk', 'Bulk deals']]
 const PARTS: LineKind[] = ['cost', 'pack', 'take', 'fee']
 
 const rm = (n: number) => `${n < -0.004 ? '−' : ''}RM${Math.abs(n).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -190,6 +190,8 @@ export default function Costing({ initial, rev: firstRev }: { initial: Data; rev
         </div>
       </> : null}
 
+      {tab === 'shipping' ? <Shipping d={d} edit={edit} /> : null}
+
       {tab === 'bulk' ? <Bulk d={d} i={Math.min(deal, d.deals.length - 1)} pick={setDeal} edit={edit} /> : null}
     </div>
   )
@@ -235,7 +237,7 @@ function Detail({ d, pi, ci, size, promo, setPromo, setPrice }: { d: Data; pi: n
           </> : <p>No price reaches {d.target}% with these fees.</p>}
         </div>
         {c.monthly && r && each > 0 ? <div className={s.ans}>
-          <p>{c.n} also costs {rm(c.monthly.cost)} a month to run, for up to {c.monthly.orders} orders. At this profit you need <b>{Math.ceil(c.monthly.cost / each).toLocaleString('en-MY')} packs a month</b> to cover it.</p>
+          <p>{c.n} also costs {rm(c.monthly.cost)} a month to run, for up to {c.monthly.orders} orders from everywhere. At this profit you need <b>{Math.ceil(c.monthly.cost / each).toLocaleString('en-MY')} packs a month</b> to cover it.</p>
         </div> : null}
       </div>
     </div>
@@ -258,6 +260,51 @@ function Fees({ c, edit }: { c: Channel; edit: (fn: (c: Channel) => void) => voi
       {c.monthly ? row('Running cost a month RM', c.monthly.cost, (x, v) => { x.monthly!.cost = v }) : null}
     </section>
   )
+}
+
+function Shipping({ d, edit }: { d: Data; edit: (fn: (x: Data) => void) => void }) {
+  const h = d.shipping
+  const free = d.channels.filter(c => c.shipFree)
+  return <>
+    {free.length ? <>
+      <h2 className={s.h}>What Okmaya pays on website orders</h2>
+      <div className={s.scroll}><table className={s.costs} style={{ minWidth: 520, maxWidth: 760 }}>
+        <thead><tr><th>Orders to</th><th>From order total</th><th>Okmaya pays</th><th>With SST</th></tr></thead>
+        <tbody>{free.map(c => {
+          const i = d.channels.indexOf(c), f = c.shipFree!
+          return <tr key={c.k}><td><b>{c.n}</b></td>
+            <td><Num value={f.from} step={1} label={`${c.n}, from order total`} onChange={v => edit(x => { x.channels[i].shipFree!.from = v })} /></td>
+            <td><Num value={f.cost} step={0.1} label={`${c.n}, Okmaya pays`} onChange={v => edit(x => { x.channels[i].shipFree!.cost = v })} /></td>
+            <td className={s.fig}>{rm(f.cost * (1 + f.tax / 100))}</td></tr>
+        })}</tbody>
+      </table></div>
+      <p className="cap">In RM. Below the order total, the customer pays the shipping. These amounts are used in Compare.</p>
+    </> : null}
+    {h ? <>
+      <h2 className={s.h}>{h.courier} rates</h2>
+      <p className="cap">{h.asOf}. RM per parcel, sent from West Malaysia. This table is for looking up; it does not change the profits.</p>
+      <div className={s.scroll}><table className={`${s.costs} ${s.rates}`}>
+        <thead>
+          <tr><th rowSpan={2}>Weight up to</th><th colSpan={3}>To West Malaysia</th><th colSpan={2}>To East Malaysia</th></tr>
+          <tr><th>Price</th><th>You pay in total</th><th>In your cost sheet</th><th>Price</th><th>You pay in total</th></tr>
+        </thead>
+        <tbody>{h.rows.map((r, i) => <tr key={r.kg}>
+          <td><b>{r.kg} kg</b></td>
+          <td><Num value={r.west} step={0.1} label={`${r.kg} kg to West Malaysia`} onChange={v => edit(x => { x.shipping!.rows[i].west = v })} /></td>
+          <td className={s.fig}>{rm(parcel(h, r.kg, 'west', r.west))}</td>
+          <td>{r.sheet === undefined ? '–' : rm(r.sheet * (1 + h.sst / 100))}</td>
+          <td><Num value={r.east} step={0.1} label={`${r.kg} kg to East Malaysia`} onChange={v => edit(x => { x.shipping!.rows[i].east = v })} /></td>
+          <td className={s.fig}>{rm(parcel(h, r.kg, 'east', r.east))}</td>
+        </tr>)}</tbody>
+      </table></div>
+      <div className={s.bar}>
+        <label><span>Fuel per kg, West (RM)</span><Num value={h.fuelWest} onChange={v => edit(x => { x.shipping!.fuelWest = v })} /></label>
+        <label><span>Fuel per kg, East (RM)</span><Num value={h.fuelEast} onChange={v => edit(x => { x.shipping!.fuelEast = v })} /></label>
+        <label><span>SST %</span><Num value={h.sst} step={1} max={100} onChange={v => edit(x => { x.shipping!.sst = v })} /></label>
+      </div>
+      <ul className={s.notes}>{h.notes.map(t => <li key={t}>{t}</li>)}</ul>
+    </> : null}
+  </>
 }
 
 function Bulk({ d, i, pick, edit }: { d: Data; i: number; pick: (i: number) => void; edit: (fn: (x: Data) => void) => void }) {

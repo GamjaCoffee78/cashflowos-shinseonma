@@ -33,7 +33,19 @@ export type Channel = {
 // Per order size: `all` is the normal rate, `by` overrides one product.
 export type PerOrder = { all: Record<string, number>; by?: Record<string, Record<string, number>> }
 export type Deal = { n: string; kg: number; pack: number; price: number; cost: number }
-export type Costing = { supplies: number; sgd: number; target: number; products: Product[]; channels: Channel[]; deals: Deal[] }
+// The courier's price list, to look up. West = West Malaysia, east = East
+// Malaysia. `west`/`east` are the price per parcel after discount, before fuel
+// and SST; `sheet` is the older West price in the cost sheet, for comparison.
+export type Shipping = {
+  courier: string
+  asOf: string
+  sst: number
+  fuelWest: number   // fuel charge per kg
+  fuelEast: number
+  rows: { kg: number; west: number; east: number; sheet?: number }[]
+  notes: string[]
+}
+export type Costing = { shipping?: Shipping;  supplies: number; sgd: number; target: number; products: Product[]; channels: Channel[]; deals: Deal[] }
 
 export const SIZES = [1, 2, 3, 5]
 export type LineKind = 'take' | 'fee' | 'pack' | 'cost'
@@ -41,6 +53,10 @@ export type Result = { qty: number; paid: number; collected: number; lines: { ki
 
 const perOrder = (t: PerOrder | undefined, product: string, qty: number) =>
   Number(t?.by?.[product]?.[qty] ?? t?.all?.[qty] ?? 0)
+
+// What one parcel really costs: price + fuel, then SST on both.
+export const parcel = (s: Shipping, kg: number, to: 'west' | 'east', price: number) =>
+  (price + (to === 'west' ? s.fuelWest : s.fuelEast) * kg) * (1 + s.sst / 100)
 
 export const unitCost = (d: Costing, p: Product, supplies: boolean) =>
   (p.make + p.pack + p.ship) * (supplies ? 1 + d.supplies / 100 : 1)
@@ -128,6 +144,10 @@ export function checkCosting(x: any): string | null {
       table(c.box) && table(c.shipBy) && c.price && typeof c.price === 'object' && Object.values(c.price).every(num)
     if (!ok) return `Check the figures for ${c?.n || 'a channel'}.`
   }
+  const h = x.shipping
+  if (h !== undefined && !(name(h?.courier) && typeof h.asOf === 'string' && h.asOf.length <= 80 && [h.sst, h.fuelWest, h.fuelEast].every(num) &&
+    list(h.rows, 60) && h.rows.every((r: any) => [r?.kg, r?.west, r?.east].every(num) && optNum(r.sheet)) &&
+    list(h.notes, 20) && h.notes.every((t: any) => typeof t === 'string' && t.length <= 400))) return 'Check the shipping rates.'
   for (const b of x.deals) if (!name(b?.n) || ![b.kg, b.pack, b.price, b.cost].every(num)) return `Check the bulk deal ${b?.n || ''}.`
   return null
 }
