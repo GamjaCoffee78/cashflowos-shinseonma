@@ -30,6 +30,8 @@ export async function POST(req: Request) {
   if (!title) return bad('Give it a name.')
   const month = text(body?.month, 7)
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return bad('Pick a month.')
+  const start = text(body?.start, 7)
+  if (start && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(start) || start > month)) return bad('The start month must be on or before the launch / event month.')
   const status = ROADMAP_STATUSES.some(s => s.key === body?.status) ? String(body.status) : 'idea'
   const picked: unknown[] = Array.isArray(body?.owners) ? body.owners : []
   const row = {
@@ -38,6 +40,9 @@ export async function POST(req: Request) {
     due_date: `${month}-01`,
     meta: {
       owners: ROADMAP_OWNERS.filter(o => picked.includes(o)),
+      start,
+      // What each person does; blank = not involved.
+      parts: Object.fromEntries(ROADMAP_OWNERS.map(o => [o, text(body?.parts?.[o], 200)]).filter(([, v]) => v)),
       goal: text(body?.goal, 200),
       now: text(body?.now, 3000),
       stuck_reason: status === 'stuck' ? text(body?.stuck_reason, 200) : '',

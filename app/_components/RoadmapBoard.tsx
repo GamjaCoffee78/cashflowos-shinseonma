@@ -3,17 +3,18 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Rec } from '@/lib/records'
-import { ROADMAP_OWNERS, ROADMAP_STATUSES } from '@/lib/roadmap'
+import { ROADMAP_OWNERS, ROADMAP_STATUSES, roadmapSpan, roadmapPeople, spanLabel } from '@/lib/roadmap'
+import RoadmapYear from './RoadmapYear'
 
 const monthLabel = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(iso))
 const dayLabel = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', day: 'numeric', month: 'short' }).format(new Date(iso))
 
-export default function RoadmapBoard({ rows }: { rows: Rec[] }) {
+export default function RoadmapBoard({ rows, thisMonth }: { rows: Rec[]; thisMonth: string }) {
   const [adding, setAdding] = useState(false)
   const [who, setWho] = useState('')
-  const shown = who ? rows.filter(r => r.meta.owners?.includes(who)) : rows
+  const shown = who ? rows.filter(r => roadmapPeople(r).includes(who)) : rows
   const months = [...new Set(shown.map(r => r.due_date ?? ''))]
 
   return (
@@ -27,10 +28,12 @@ export default function RoadmapBoard({ rows }: { rows: Rec[] }) {
         ))}
       </div>
 
+      {rows.length ? <RoadmapYear rows={shown} thisMonth={thisMonth} /> : null}
+
       {adding ? <ItemForm onClose={() => setAdding(false)} /> : null}
 
       {shown.length === 0 && !adding ? (
-        <div className="empty">{who ? `Nothing led by ${who} yet.` : 'No big items yet — add the first one.'}</div>
+        <div className="empty">{who ? `Nothing for ${who} yet.` : 'No big items yet — add the first one.'}</div>
       ) : null}
 
       {months.map(m => (
@@ -49,15 +52,21 @@ function Item({ row }: { row: Rec }) {
 
   const m = row.meta
   const status = ROADMAP_STATUSES.find(s => s.key === row.status) ?? ROADMAP_STATUSES[0]
+  const { start, end } = roadmapSpan(row)
+  const parts = ROADMAP_OWNERS.filter(o => m.parts?.[o])
   return (
-    <article className="rm-card">
+    <article className="rm-card" id={`roadmap-${row.id}`}>
       <div className="rm-head">
         <strong>{row.title}</strong>
         <span className={`pill ${status.pill}`}>{status.label}</span>
         <button type="button" className="btn ghost" onClick={() => setEditing(true)}>Edit</button>
       </div>
       <dl>
+        {start !== end ? <><dt>When</dt><dd>{spanLabel(start, end)}</dd></> : null}
         <dt>Lead</dt><dd>{m.owners?.length ? m.owners.join(', ') : 'Not picked yet'}</dd>
+        {parts.length ? (
+          <><dt>Who does what</dt><dd>{parts.map(o => <div key={o}><b>{o}</b> {m.parts[o]}</div>)}</dd></>
+        ) : null}
         {m.goal ? <><dt>Goal</dt><dd>{m.goal}</dd></> : null}
         <dt>Now</dt><dd>{m.now || '—'}</dd>
         {m.stuck_reason ? <><dt>Stuck on</dt><dd>{m.stuck_reason}</dd></> : null}
@@ -77,9 +86,11 @@ function ItemForm({ row, onClose }: { row?: Rec; onClose: () => void }) {
   const m = row?.meta ?? {}
   const [f, setF] = useState({
     title: row?.title ?? '',
+    start: m.start ?? '',
     month: row?.due_date?.slice(0, 7) ?? '',
     status: row?.status ?? 'idea',
     owners: (m.owners ?? []) as string[],
+    parts: (m.parts ?? {}) as Record<string, string>,
     goal: m.goal ?? '',
     now: m.now ?? '',
     stuck_reason: m.stuck_reason ?? '',
@@ -108,7 +119,10 @@ function ItemForm({ row, onClose }: { row?: Rec; onClose: () => void }) {
   return (
     <form className="rm-card rm-form" onSubmit={e => { e.preventDefault(); send({ ...f, id: row?.id }) }}>
       <label>Big item<input value={f.title} onChange={set('title')} required maxLength={120} /></label>
-      <label>Month<input type="month" value={f.month} onChange={set('month')} required /></label>
+      <div className="rm-two">
+        <label>Work starts<input type="month" placeholder="2027-01" value={f.start} max={f.month || undefined} onChange={set('start')} /></label>
+        <label>Launch / event month<input type="month" placeholder="2027-04" value={f.month} onChange={set('month')} required /></label>
+      </div>
       <fieldset>
         <legend>Lead (tick one or more)</legend>
         {ROADMAP_OWNERS.map(o => (
@@ -119,6 +133,16 @@ function ItemForm({ row, onClose }: { row?: Rec; onClose: () => void }) {
               onChange={e => setF({ ...f, owners: e.target.checked ? [...f.owners, o] : f.owners.filter(x => x !== o) })}
             />
             {o}
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="rm-parts">
+        <legend>Who does what (leave blank if not involved)</legend>
+        {ROADMAP_OWNERS.map(o => (
+          <label key={o}>
+            <span>{o}</span>
+            <input value={f.parts[o] ?? ''} maxLength={200}
+              onChange={e => setF({ ...f, parts: { ...f.parts, [o]: e.target.value } })} />
           </label>
         ))}
       </fieldset>

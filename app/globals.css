@@ -1353,7 +1353,8 @@ input, select, textarea { font-family: inherit; }
 .pk .b-pay { background: #b6802a; }
 
 /* ---- Roadmap (app/_components/RoadmapBoard.tsx) ------------------------ */
-.rm { max-width: 760px; }
+.rm { max-width: 1100px; }
+.rm-card, .rm > .empty { max-width: 760px; }
 .rm-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .rm .btn.ghost.rm-on { border-color: var(--clay); background: var(--clay-tint); }
 .rm-month { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); margin: 24px 0 10px; }
@@ -1374,3 +1375,34 @@ input, select, textarea { font-family: inherit; }
 .rm-form .rm-check { display: flex; align-items: center; gap: 6px; font-size: 15px; color: var(--ink); }
 .rm-form .rm-bar { margin: 0; }
 .rm-error { margin: 0; font-size: 13px; color: var(--rust); }
+.rm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rm-form .rm-parts { display: grid; gap: 6px; }
+.rm-form .rm-parts label { grid-template-columns: 80px 1fr; align-items: center; font-size: 14px; color: var(--ink); }
+
+/* The year chart (app/_components/RoadmapYear.tsx) */
+.ry { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-13); padding: 16px; margin-bottom: 24px; }
+.ry-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.ry-top h2 { margin: 0; font-size: 22px; font-weight: 800; }
+.ry-top .btn { padding: 4px 12px; }
+.ry-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-left: auto; font-size: 12px; color: var(--ink-soft); }
+.ry-key > span { display: inline-flex; align-items: center; gap: 5px; }
+.ry-key .ry-bar { width: 14px; height: 12px; margin: 0; }
+.ry-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: center; width: 100%; padding: 0; border: none; background: none; font: inherit; color: var(--ink); }
+.ry-months span { font-size: 12px; font-weight: 600; color: var(--ink-soft); text-align: center; padding-bottom: 6px; }
+.ry-months .now { color: var(--rust); }
+.ry-lanes { background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px calc(100% / 12)); }
+.ry-lanes .ry-row { height: 24px; cursor: pointer; }
+.ry-lanes .ry-row:hover { background: rgba(15,23,42,.05); }
+.ry-bar { --c: var(--clay); grid-row: 1; height: 18px; margin: 0 2px; border-radius: 4px; border-left: 4px solid var(--c); background: color-mix(in srgb, var(--c) 28%, #fff); }
+.ry-bar.idea { --c: var(--ink-faint); }
+.ry-bar.stuck { --c: var(--rust); }
+.ry-bar.done { --c: #4B7A5A; }
+.ry-name { grid-row: 1; z-index: 1; padding: 0 8px 0 11px; font-size: 12px; font-weight: 600; line-height: 18px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ry-bar.late { border-left: none; border-right: 4px solid var(--c); }
+.ry-name.late { text-align: right; padding: 0 11px 0 8px; }
+.ry-none { margin: 12px 0 0; font-size: 14px; color: var(--ink-soft); }
+@media (max-width: 768px) {
+  .ry-top { flex-wrap: wrap; }
+  .ry-key { margin-left: 0; }
+  .ry-months span { font-size: 10px; }
+}
