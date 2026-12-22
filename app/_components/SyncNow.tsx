@@ -16,7 +16,7 @@ export default function SyncNow({
   hint,
   region,
 }: {
-  source: 'tiktok' | 'meta' | 'calendar' | 'shopee' | 'tiktok_shop'
+  source: 'tiktok' | 'meta' | 'calendar' | 'shopee' | 'tiktok_shop' | 'shopify'
   label: ReactNode       // "🎯 Sync now", or an icon + text
   hint: string           // shown while it runs
   region?: string        // Shopee: sync only this shop

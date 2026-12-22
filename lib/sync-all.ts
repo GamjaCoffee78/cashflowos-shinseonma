@@ -3,6 +3,7 @@ import { syncTikTokAds, tiktokConfigured } from './tiktok-ads'
 import { syncMetaAds, metaConfigured } from './meta-ads'
 import { syncShopee, shopeeConfigured } from './shopee'
 import { syncTikTokShop, tiktokShopConfigured } from './tiktok-shop'
+import { syncShopify, shopifyConfigured } from './shopify'
 import { syncCalendar, calendarConfigured } from './calendar'
 import { syncOwnerSheet, ownerSheetConfigured } from './owner-sheet'
 import { syncProductionFromSheet, productionSheetConfigured } from './production-sheet'
@@ -50,6 +51,7 @@ const STEPS: Source[] = [
   { key: 'calendar', label: 'Calendar', configured: calendarConfigured, missing: 'COMPOSIO_API_KEY', run: () => syncCalendar() },
   { key: 'shopee', label: 'Shopee orders', configured: shopeeConfigured, missing: 'SHOPEE_PARTNER_ID / SHOPEE_PARTNER_KEY', run: () => syncShopee({ netBudgetMs: 8_000 }) },
   { key: 'tiktok_shop', label: 'TikTok Shop orders', configured: tiktokShopConfigured, missing: 'TIKTOK_APP_KEY / TIKTOK_APP_SECRET', run: () => syncTikTokShop() },
+  { key: 'shopify', label: 'Website orders', configured: shopifyConfigured, missing: 'SHOPIFY_CLIENT_ID / SHOPIFY_CLIENT_SECRET', run: () => syncShopify() },
   { key: 'production_sheet', label: 'Work sheet (production · social · events)', configured: productionSheetConfigured(), missing: 'productionSheet.composioAccount (abang/config.ts)', run: () => syncProductionFromSheet() },
   { key: 'instagram', label: 'Instagram posts', configured: instagramConfigured, missing: 'COMPOSIO_API_KEY', run: () => syncInstagram() },
   { key: 'halal', label: 'MYeHALAL halal check', configured: true, missing: '', run: () => syncHalal() },

@@ -79,6 +79,10 @@ say so in your reply so the owner can decide — don't just do it.
    Since 2026-10-29 the check also ADDS any Okmaya product it finds that isn't
    tracked (row `meta.discovered`, named from the English half of the directory
    name); `HALAL_IGNORED` in `lib/halal.ts` lists products the owner doesn't want.
+5. **Website tab (2026-12-22).** `/website` shows okmayaofficial.com orders from
+   Shopify (`lib/shopify.ts`, rows are `category='shopify_order'`). READ ONLY —
+   never add a store write. It does not feed Cash In, Ecomm or the Dashboard
+   totals (those come from the owner sheet), and it has no line in the 08:15 brief.
 
 ## Rules for touching the database
 
