@@ -6,6 +6,7 @@ import { syncMetaAds } from '@/lib/meta-ads'
 import { syncCalendar } from '@/lib/calendar'
 import { syncShopee } from '@/lib/shopee'
 import { syncTikTokShop } from '@/lib/tiktok-shop'
+import { syncShopify } from '@/lib/shopify'
 
 // The "Sync now" endpoint behind every button: POST { source } → runs the
 // same pull the 08:15 cron does for that one source, nothing else (no brief,
@@ -24,6 +25,7 @@ const SOURCES = {
   calendar: { run: syncCalendar, unit: 'event(s)', label: 'Google Calendar' },
   shopee: { run: (o?: any) => syncShopee(o), unit: 'order(s)', label: 'Shopee' },
   tiktok_shop: { run: (o?: any) => syncTikTokShop(o), unit: 'order(s)', label: 'TikTok Shop' },
+  shopify: { run: (o?: any) => syncShopify(o), unit: 'order(s)', label: 'Shopify' },
 } as const
 
 export async function POST(req: Request) {

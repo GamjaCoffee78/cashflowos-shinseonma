@@ -25,6 +25,7 @@ export const NAV_GROUPS: { label: string; tabs: { href: string; label: string }[
     { href: '/shopee-my', label: 'Shopee MY' },
     { href: '/shopee-sg', label: 'Shopee SG' },
     { href: '/tiktok-shop', label: 'TikTok Shop' },
+    { href: '/website', label: 'Website' },
     { href: '/sellers', label: 'Sellers' },
     { href: '/kitchen-services', label: 'Kitchen Services' },
     { href: '/offline-channels', label: 'Offline Channels' },

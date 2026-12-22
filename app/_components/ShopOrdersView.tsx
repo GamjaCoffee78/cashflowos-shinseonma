@@ -1,5 +1,5 @@
-// The look of a marketplace tab — used by Shopee MY, Shopee SG and TikTok Shop,
-// so the three stay identical by construction rather than by copy-paste.
+// The look of a marketplace tab — used by Shopee MY, Shopee SG, TikTok Shop
+// and Website, so they stay identical by construction rather than by copy-paste.
 //
 // Reading order, top to bottom: how today is going → the last 7 and 30 days
 // against the periods before them → the shape of the month → what's selling →

@@ -7,6 +7,7 @@ import { SCHEDULED, type ProposalDraft } from '@/agents/registry'
 import { ABANG } from '@/abang/config'
 import { syncTikTokAds, tiktokDays, tiktokTotals, compact, daysAgoISO } from '@/lib/tiktok-ads'
 import { syncMetaAds } from '@/lib/meta-ads'
+import { syncShopify } from '@/lib/shopify'
 import { syncInstagram } from '@/lib/instagram'
 import { syncCalendar, calendarEvents, timeLabel } from '@/lib/calendar'
 import { ensureNextMonthTab, syncProductionFromSheet } from '@/lib/production-sheet'
@@ -96,7 +97,7 @@ export async function GET(req: Request) {
       console.error(`[CFO] ${label} sync failed:`, e)
       return { error: String((e as Error)?.message || e).slice(0, 200) }
     })
-  const [tiktok, meta, calendar, shopee, productionTab, workSheet, halal] = await Promise.all([
+  const [tiktok, meta, calendar, shopee, productionTab, workSheet, halal, website] = await Promise.all([
     capped('tiktok', () => syncTikTokAds()),
     capped('meta', () => syncMetaAds()),     // tab only — no line in the brief
     capped('calendar', () => syncCalendar()),
@@ -110,6 +111,7 @@ export async function GET(req: Request) {
     capped('work sheet', () => syncProductionFromSheet()),
     // The public MYeHALAL directory → the Halal status tab (lib/halal-check.ts).
     capped('halal', () => syncHalal()),
+    capped('website', () => syncShopify()),       // Website tab only — no line in the brief
     capped('instagram', () => syncInstagram()),   // Content tab only — no line in the brief
   ])
 
@@ -233,6 +235,7 @@ export async function GET(req: Request) {
     productionTab,
     workSheet,
     halal,
+    website,
     whatsapp,
   })
 }

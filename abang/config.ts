@@ -190,6 +190,19 @@ export const ABANG = {
     fetchNet: true,
   },
 
+  // ── 👉 WEBSITE (SHOPIFY) ──────────────────────────────────────────────────
+  /**
+   * The Website tab (lib/shopify.ts): orders from okmayaofficial.com, read
+   * only. Needs SHOPIFY_CLIENT_ID + SHOPIFY_CLIENT_SECRET in Vercel. `syncDays`
+   * is how far back each sync looks for changed orders; the first one goes back
+   * `backfillDays`.
+   */
+  shopify: {
+    store: 'okmaya-0gwrnkp3.myshopify.com',
+    syncDays: 7,
+    backfillDays: 900,
+  },
+
   // ── 👉 CALENDAR ───────────────────────────────────────────────────────────
   /**
    * The Calendar tab. The daily cron copies Google Calendar events (past
