@@ -347,6 +347,7 @@ export async function fetchTikTokOrders(days = 60): Promise<Rec[]> {
       .eq('category', CATEGORY)
       .gte('due_date', from)
       .order('due_date', { ascending: false })
+      .order('id', { ascending: false })   // many orders share a day; keeps pages from overlapping
       .range(start, start + PAGE - 1)
     if (error) { console.warn('[CFO] could not read TikTok orders:', error.message); break }
     all.push(...(data ?? []))
@@ -366,6 +367,7 @@ export async function fetchTikTokMonths(sinceISO: string) {
       .eq('category', CATEGORY)
       .gte('due_date', sinceISO)
       .order('due_date', { ascending: false })
+      .order('id', { ascending: false })   // many orders share a day; keeps pages from overlapping
       .range(start, start + PAGE - 1)
     if (error) { console.warn('[CFO] could not read TikTok months:', error.message); break }
     for (const r of data ?? []) {

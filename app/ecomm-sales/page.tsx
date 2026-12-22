@@ -1,27 +1,27 @@
-// 👉 Ecomm — every marketplace SALE (money in). Route stays /ecomm-sales.
-// It MIRRORS the rows; it does not move them. The same records still count on
-// Cash In, Cash Out and the Dashboard totals — nothing is taken away.
+// 👉 Ecomm — every online SALE (money in). Route stays /ecomm-sales.
 //
-// A row belongs here when its `meta.group` names one of the ECOMM_CHANNELS
-// below ("Shopee MY", "Shopee SG", "TikTok Shop" — what the importer stamps
-// on). That's the same field the Dashboard's channel section reads, so the two
-// can never disagree. Rows are then grouped by their OWN meta.group value, so a
-// new marketplace shows up as its own section the moment it's imported — add
-// its name to ECOMM_CHANNELS in lib/ecomm.ts and nothing else needs to change.
+// From ABANG.ecomm.liveFrom on, the figures are the ORDERS behind the four shop
+// tabs (Shopee MY, Shopee SG, TikTok Shop, Website), added up per month with the
+// same functions those tabs use, so the two can't disagree. Shopee SG is in
+// Singapore dollars and is converted at ABANG.ecomm.sgdToMyr.
+// (Owner's call, 2026-12-22: the owner sheet lagged months behind.)
+//
+// Before liveFrom the shops hold only scraps, so those years keep the owner
+// sheet's rows: cash_in whose meta.group names one of the ECOMM_CHANNELS. The
+// two sources never overlap, so no month is counted twice. They do measure
+// different things: orders = what buyers paid; the sheet = the payout after fees.
+// So this tab no longer adds up to Cash In, which is still the sheet.
+//
 // Seller rows are NOT here: they have their own tab (app/sellers).
 //
-// WEBSITE is the one channel that does NOT come from the owner sheet: it is
-// totalled per month from the Shopify orders on the Website tab, so it is not in
-// Cash In. If a website line is ever added to the sheet, it must not be named in
-// ECOMM_CHANNELS, or those sales would count twice here.
-//
 // YEAR FILTER: this tab deliberately IGNORES the app-wide money window
-// (ABANG.moneyFrom, currently 2026-01-01). That window exists so the Dashboard
-// reports the current year, but here the whole point is to look back — so the
-// year chips decide the period instead, and every year with rows is reachable.
+// (ABANG.moneyFrom) — the year chips decide the period instead.
 import Link from 'next/link'
 import { getRecords, rm, todayISO, type Rec, type ChannelTrend as Trend } from '@/lib/records'
 import { ECOMM_CHANNELS, isEcomm, isWaiting, groupOf, salesYears } from '@/lib/ecomm'
+import { ABANG } from '@/abang/config'
+import { fetchShopeeMonths } from '@/lib/shopee'
+import { fetchTikTokMonths } from '@/lib/tiktok-shop'
 import { fetchShopifyMonths } from '@/lib/shopify'
 import Empty from '@/app/_components/Empty'
 import Stat from '@/app/_components/Stat'
@@ -33,19 +33,22 @@ export const dynamic = 'force-dynamic'
 // never collide with a real year.
 const ALL = 'all'
 
-const WEBSITE = 'Website'
-// The website's orders as one row per month, the same grain as the sheet's
-// marketplace rows. meta.orders keeps the real order count.
-const websiteRows = (months: { month: string; orders: number; revenue: number }[]): Rec[] =>
-  months.map((m, i) => ({
-    id: -1 - i,          // not a database row; negative so it can't clash with one
-    title: `Website (Shopify) · ${m.orders} order${m.orders === 1 ? '' : 's'}`,
+const { liveFrom, sgdToMyr } = ABANG.ecomm
+
+type Month = { month: string; orders: number; revenue: number }
+
+// A shop's orders as one row per month, the same grain as the sheet's rows.
+// meta.orders keeps the real order count.
+const liveRows = (group: string, months: Month[], rate = 1): Rec[] =>
+  months.filter(m => m.month >= liveFrom.slice(0, 7)).map(m => ({
+    id: `${group}-${m.month}` as unknown as number,   // only a React key; not a database row
+    title: `${group} · ${m.orders.toLocaleString('en-MY')} order${m.orders === 1 ? '' : 's'}`,
     status: 'paid',
-    amount: m.revenue,
+    amount: Math.round(m.revenue * rate * 100) / 100,
     category: 'cash_in',
     due_date: `${m.month}-01`,
     notes: null,
-    meta: { group: WEBSITE, orders: m.orders },
+    meta: { group, orders: m.orders },
     created_at: '',
   }))
 
@@ -102,17 +105,25 @@ export default async function EcommSales({
   searchParams: Promise<{ y?: string }>
 }) {
   const { y } = await searchParams
-  const [all, shopify] = await Promise.all([getRecords(), fetchShopifyMonths()])
-  const website = websiteRows(shopify)
-  // Marketplace SALES only — a named channel (lib/ecomm.ts), not a seller
-  // (own tab), not ad spend (own category + own tab), and money-IN only:
-  // marketplace costs live on Cash Out. No money window here — see the note at
-  // the top of the file; the year chips are the period.
-  const everyYear = [...all.filter(r => r.category === 'cash_in' && isEcomm(r) && !!r.due_date), ...website]
+  const [all, my, sg, tiktok, website] = await Promise.all([
+    getRecords(),
+    fetchShopeeMonths('MY', liveFrom),
+    fetchShopeeMonths('SG', liveFrom),
+    fetchTikTokMonths(liveFrom),
+    fetchShopifyMonths(),
+  ])
+  const live = [
+    ...liveRows('Shopee MY', my),
+    ...liveRows('Shopee SG', sg, sgdToMyr),
+    ...liveRows('TikTok Shop', tiktok),
+    ...liveRows('Website', website),
+  ]
+  // The sheet's marketplace sales, only for the time before the live orders.
+  const everyYear = [...all.filter(r => r.category === 'cash_in' && isEcomm(r) && !!r.due_date && r.due_date < liveFrom), ...live]
 
   // Years come from ALL marketplace money, not just this tab's rows, so Ecomm
   // and Sellers always offer the same chips — see salesYears in lib/ecomm.ts.
-  const years = [...new Set([...salesYears(all), ...website.map(r => (r.due_date as string).slice(0, 4))])].sort().reverse()
+  const years = [...new Set([...salesYears(all), ...live.map(r => (r.due_date as string).slice(0, 4))])].sort().reverse()
   // Default to this year; if it has nothing yet, show the most recent that does.
   const thisYear = todayISO().slice(0, 4)
   // years[0] is undefined when there are no rows at all, which would print
@@ -185,10 +196,17 @@ export default async function EcommSales({
     <>
       <h1 className="ph">Ecomm 🛒</h1>
       <p className="cap">
-        Shopee MY, Shopee SG, TikTok Shop and the website — sales
-        {showAll ? ' across every year' : ` in ${year}`}. Shopee and TikTok come from the
-        owner sheet and also count on Cash In. Website comes from Shopify and is not in Cash In.
-        Marketplace costs are on Cash Out.
+        Shopee MY, Shopee SG, TikTok Shop and Website — sales
+        {showAll ? ' across every year' : ` in ${year}`}.{' '}
+        {!showAll && year < liveFrom.slice(0, 4) ? (
+          <>From the owner sheet: payouts after marketplace fees.</>
+        ) : (
+          <>
+            Live from the four shop tabs: what buyers paid, before marketplace fees. Shopee SG is converted at
+            S$1 = RM{sgdToMyr}.{showAll ? ` Before ${liveFrom.slice(0, 4)} it is the owner sheet's payouts, after fees.` : ''}{' '}
+            Cash In still follows the owner sheet, so the two won&apos;t match.
+          </>
+        )}
       </p>
 
       {/* The year chips ARE the period control for this tab. */}
@@ -221,11 +239,16 @@ export default async function EcommSales({
         <Stat label="Total sales" value={rm(totalSales)} />
       </div>
 
-      <p className="rowlabel">Paid vs waiting</p>
-      <div className="grid">
-        <Stat label="Paid" value={rm(paidAmt)} />
-        <Stat label="Waiting" value={rm(waitingAmt)} yes={waitingAmt > 0} />
-      </div>
+      {/* Live orders are all paid, so this only shows when a sheet row is waiting. */}
+      {waitingAmt > 0 ? (
+        <>
+          <p className="rowlabel">Paid vs waiting</p>
+          <div className="grid">
+            <Stat label="Paid" value={rm(paidAmt)} />
+            <Stat label="Waiting" value={rm(waitingAmt)} yes={waitingAmt > 0} />
+          </div>
+        </>
+      ) : null}
 
       {/* Per-channel counts only make sense once there ARE channels — an empty
           heading over an empty grid is noise, so the whole block waits. */}
@@ -246,11 +269,11 @@ export default async function EcommSales({
       ) : null}
 
       {/* Month on month within the chosen year, one section per channel. */}
-      {[...ECOMM_CHANNELS, WEBSITE].map(c => (
+      {[...ECOMM_CHANNELS, 'Website'].map(c => (
         <ChannelTrend key={c} trend={trendFor(rows, c)} period={period} />
       ))}
 
-      {all.length === 0 && website.length === 0 ? (
+      {all.length === 0 && live.length === 0 ? (
         <Empty />
       ) : everyYear.length === 0 ? (
         <Empty label="marketplace rows (nothing has a Shopee or TikTok meta.group)" />

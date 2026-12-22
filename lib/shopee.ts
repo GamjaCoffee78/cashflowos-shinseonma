@@ -462,6 +462,7 @@ export async function fetchShopeeOrders(region: string, days = 60): Promise<Rec[
       .filter('meta->>shop_region', 'eq', region.toUpperCase())
       .gte('due_date', from)
       .order('due_date', { ascending: false })
+      .order('id', { ascending: false })   // many orders share a day; keeps pages from overlapping
       .range(start, start + PAGE - 1)
     if (error) { console.warn('[CFO] could not read Shopee orders:', error.message); break }
     all.push(...(data ?? []))
@@ -484,6 +485,7 @@ export async function fetchShopeeMonths(region: string, sinceISO: string) {
       .filter('meta->>shop_region', 'eq', region.toUpperCase())
       .gte('due_date', sinceISO)
       .order('due_date', { ascending: false })
+      .order('id', { ascending: false })   // many orders share a day; keeps pages from overlapping
       .range(start, start + PAGE - 1)
     if (error) { console.warn('[CFO] could not read Shopee months:', error.message); break }
     for (const r of data ?? []) {
@@ -515,6 +517,7 @@ export async function fetchShopeeDays(region: string, sinceISO: string) {
       .filter('meta->>shop_region', 'eq', region.toUpperCase())
       .gte('due_date', sinceISO)
       .order('due_date', { ascending: false })
+      .order('id', { ascending: false })   // many orders share a day; keeps pages from overlapping
       .range(start, start + PAGE - 1)
     if (error) { console.warn('[CFO] could not read Shopee days:', error.message); break }
     for (const r of data ?? []) {

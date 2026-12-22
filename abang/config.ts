@@ -203,6 +203,20 @@ export const ABANG = {
     backfillDays: 900,
   },
 
+  // ── 👉 ECOMM TAB ──────────────────────────────────────────────────────────
+  /**
+   * The Ecomm tab adds up the live orders behind the Shopee MY, Shopee SG,
+   * TikTok Shop and Website tabs. `liveFrom` is the first month those tabs hold
+   * in full; earlier years still show the owner sheet's figures.
+   *
+   * `sgdToMyr` turns Shopee SG into Ringgit so there can be one total. It is
+   * ONE fixed rate for every month (mid-market, 15 Dec 2026) — update it here.
+   */
+  ecomm: {
+    liveFrom: '2026-01-01',
+    sgdToMyr: 3.2167,
+  },
+
   // ── 👉 CALENDAR ───────────────────────────────────────────────────────────
   /**
    * The Calendar tab. The daily cron copies Google Calendar events (past

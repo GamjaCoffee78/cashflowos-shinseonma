@@ -83,7 +83,13 @@ say so in your reply so the owner can decide — don't just do it.
    Shopify (`lib/shopify.ts`, rows are `category='shopify_order'`). READ ONLY —
    never add a store write. It does not feed Cash In or the Dashboard totals
    (those come from the owner sheet), and it has no line in the 08:15 brief. The
-   Ecomm tab DOES include it, as its own channel (owner's call, 2026-12-22).
+   Ecomm tab DOES include it (see 6).
+6. **Ecomm runs on live orders (owner's call, 2026-12-22).** From 2026-01-01
+   `/ecomm-sales` adds up the orders behind the Shopee MY, Shopee SG, TikTok Shop
+   and Website tabs, NOT the owner sheet; earlier years still use the sheet.
+   Orders are before marketplace fees and Shopee SG is converted at a fixed rate
+   (`abang/config.ts` → `ecomm`), so Ecomm no longer matches Cash In. Cash In,
+   Sellers and the Dashboard still follow the sheet.
 
 ## Rules for touching the database
 
