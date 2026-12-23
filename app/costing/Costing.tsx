@@ -8,6 +8,7 @@ const TABS: [Tab, string][] = [['compare', 'Compare'], ['costs', 'Product costs'
 const PARTS: LineKind[] = ['cost', 'pack', 'take', 'fee']
 
 const rm = (n: number) => `${n < -0.004 ? '−' : ''}RM${Math.abs(n).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const less = (n: number) => n ? `−${rm(n)}` : rm(0)
 const pct = (n: number) => `${Math.round(n * 100)}%`.replace('-', '−')
 
 // A number box that lets you clear it and type "5." without fighting back.
@@ -237,9 +238,9 @@ function Working({ r, c, title, box }: { r: NonNullable<ReturnType<typeof calc>>
     <b>{title}{r.qty > 1 ? `, ${r.qty} packs` : ''}</b>
     <table><tbody>
       {row(c.kind === 'retail' ? 'Shelf price' : 'Customer pays', r.price, rm(r.paid))}
-      {takes.map(l => row(l.label, l.how, `−${rm(l.rm)}`))}
+      {takes.map(l => row(l.label, l.how, less(l.rm)))}
       {takes.length ? row('Money you collect', '', rm(r.collected), true) : null}
-      {rest.map(l => row(l.label, l.how, `−${rm(l.rm)}`))}
+      {rest.map(l => row(l.label, l.how, less(l.rm)))}
       {row('Profit', `${r.collected.toFixed(2)} − ${(r.collected - r.profit).toFixed(2)}`, rm(r.profit), true)}
       {row('Margin', `${r.profit.toFixed(2)} ÷ ${r.collected.toFixed(2)}`, `${(r.margin * 100).toFixed(1)}%`, true)}
     </tbody></table>
@@ -253,7 +254,7 @@ function Detail({ d, pi, ci, size, promo, setPromo, setPrice }: { d: Data; pi: n
   const part = (k: LineKind) => r?.lines.filter(l => l.kind === k).reduce((t, l) => t + l.rm, 0) ?? 0
   const width = r ? PARTS.reduce((t, k) => t + part(k), Math.max(0, r.profit)) : 1
   const line = (l: NonNullable<typeof r>['lines'][number]) =>
-    <div key={l.label}><dt><i className={s[l.kind]} />{l.label}<small>{l.how}</small></dt><dd>−{rm(l.rm)}</dd></div>
+    <div key={l.label}><dt><i className={s[l.kind]} />{l.label}<small>{l.how}</small></dt><dd>{less(l.rm)}</dd></div>
   const each = r ? r.profit / r.qty : 0
   return (
     <div className={s.detail}>

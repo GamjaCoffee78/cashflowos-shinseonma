@@ -138,6 +138,12 @@ export function calc(d: Costing, p: Product, c: Channel, size = 1, promo = 0, pr
     add('fee', `${f.n} ${f.pct}%${f.tax ? ' + SST' : ''}`, ((on * f.pct) / 100 + (f.flat ?? 0)) * (1 + (f.tax ?? 0) / 100) * rate,
       `${f.flat ? `(${sum} + ${fig(f.flat)})` : sum}${f.tax ? ` × ${fig(1 + f.tax / 100)}` : ''}${fx}`)
   }
+  // Say so when an order is too small, so a missing subsidy never looks forgotten.
+  if (c.shipFree && !shipPaid(d, c, paid)) {
+    const plan = d.shipping?.plan
+    const from = plan?.use && plan.channel === c.k ? Math.min(...plan.levels.filter(l => l.pay > 0).map(l => l.from)) : c.shipFree.from
+    lines.push({ kind: 'fee', label: 'Shipping Okmaya pays', rm: 0, how: paid < from && Number.isFinite(from) ? `Order is under RM${from}` : 'Set to 0' })
+  }
   add('fee', 'Shipping Okmaya pays', shipPaid(d, c, paid) * rate, `${fig(shipPaid(d, c, paid))}${fx}`)
   if (c.refer && paid >= c.refer.from) add('fee', 'Referral voucher', c.refer.cost * rate, `${fig(c.refer.cost)}${fx}`)
   add('fee', 'Shipping', perOrder(c.shipBy, p.k, qty) * rate, `${fig(perOrder(c.shipBy, p.k, qty))}${fx}`)
