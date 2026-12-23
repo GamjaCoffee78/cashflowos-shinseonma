@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
-import { SIZES, calc, parcel, planLevel, priceFor, rate, unitCost, type Channel, type Costing as Data, type LineKind } from '@/lib/costing'
+import { SIZES, calc, parcel, planLevel, priceFor, rate, shipPaid, unitCost, type Channel, type Costing as Data, type LineKind } from '@/lib/costing'
 import s from './costing.module.css'
 
 type Tab = 'compare' | 'costs' | 'fees' | 'shipping' | 'bulk'
@@ -81,6 +81,10 @@ export default function Costing({ initial, rev: firstRev }: { initial: Data; rev
     URL.revokeObjectURL(a.href)
   }
 
+  // Website orders where Okmaya helps pay the shipping, at the chosen size.
+  const shipCols = d.channels.filter(c => c.shipFree)
+  const shipAll = shipCols.flatMap(c => d.products.map(p => calc(d, p, c, size)).filter(r => r).map(r => shipPaid(d, c, r!.paid)))
+  const shipHit = shipAll.filter(v => v > 0).length
   const cells = d.products.map(p => d.channels.map(c => calc(d, p, c, size)))
   const all = cells.flat().filter(r => r !== null)
   const low = all.filter(r => rate(r.margin, d.target) !== 'ok').length
@@ -146,6 +150,10 @@ export default function Costing({ initial, rev: firstRev }: { initial: Data; rev
           <span><i className={s.ok} />At or above target</span><span><i className={s.near} />Up to 10 points below</span><span><i className={s.low} />More than 10 points below</span>
           <span>Margin = profit ÷ money you collect</span>
         </p>
+        {shipAll.length ? <p className={s.tip}>{shipHit
+          ? <><b>Shipping is included in {shipHit} of {shipAll.length} website prices.</b> {shipHit < shipAll.length ? 'The other orders are too small for Okmaya to pay any shipping, so changing it will not move those margins. Choose more packs per order to see the effect.' : ''}</>
+          : <><b>Changing shipping will not move these margins yet.</b> At {size === 1 ? '1 pack' : `${size} packs`}, every website order is too small for Okmaya to pay any shipping. Choose more packs per order.</>}
+          {size > 5 ? ' Packing for more than 5 packs is estimated from smaller orders.' : ''}</p> : null}
         {d.products.length && d.channels.length ? <Detail d={d} pi={pi} ci={ci} size={size} promo={promo} setPromo={setPromo} setPrice={v => {
           const k = d.products[pi].k
           setSel([k, d.channels[ci].k])
@@ -271,11 +279,13 @@ function Shipping({ d, edit }: { d: Data; edit: (fn: (x: Data) => void) => void 
       <div className={s.scroll}><table className={s.costs} style={{ minWidth: 520, maxWidth: 760 }}>
         <thead><tr><th>Orders to</th><th>From order total</th><th>Okmaya pays</th><th>With SST</th></tr></thead>
         <tbody>{free.map(c => {
-          const i = d.channels.indexOf(c), f = c.shipFree!
+          const i = d.channels.indexOf(c), f = c.shipFree!, pl = h?.plan
+          const off = !!pl?.use && pl.channel === c.k
+          const back = (x: Data) => { if (off) x.shipping!.plan!.use = false }
           return <tr key={c.k}><td><b>{c.n}</b></td>
-            <td><Num value={f.from} step={1} label={`${c.n}, from order total`} onChange={v => edit(x => { x.channels[i].shipFree!.from = v })} /></td>
-            <td><Num value={f.cost} step={0.1} label={`${c.n}, Okmaya pays`} onChange={v => edit(x => { x.channels[i].shipFree!.cost = v })} /></td>
-            <td className={s.fig}>{rm(f.cost * (1 + f.tax / 100))}</td></tr>
+            <td><Num value={f.from} step={1} label={`${c.n}, from order total`} onChange={v => edit(x => { x.channels[i].shipFree!.from = v; back(x) })} /></td>
+            <td><Num value={f.cost} step={0.1} label={`${c.n}, Okmaya pays`} onChange={v => edit(x => { x.channels[i].shipFree!.cost = v; back(x) })} /></td>
+            <td className={s.fig}>{off ? 'Using the levels below' : rm(f.cost * (1 + f.tax / 100))}</td></tr>
         })}</tbody>
       </table></div>
       <p className="cap">In RM. Below the order total, the customer pays the shipping. These amounts are used in Compare.</p>
@@ -314,14 +324,15 @@ function Levels({ d, edit }: { d: Data; edit: (fn: (x: Data) => void) => void })
   const refer = d.channels.find(c => c.k === p.channel)?.refer
   return <>
     <h2 className={s.h}>Suggested levels for East Malaysia</h2>
-    <p className="cap">A plan to try. It is not used in Compare and is not on your website. Amounts are the total taken off shipping, with SST.</p>
+    <p className="cap">A plan to try. It is not on your website. Amounts are the total taken off shipping, with SST.</p>
+    <label className={s.tick}><input type="checkbox" checked={!!p.use} onChange={e => { const v = e.target.checked; set(x => { x.use = v }) }} /> Use these levels in Compare, instead of the East Malaysia row above</label>
     <div className={s.scroll}><table className={`${s.costs} ${s.rates}`}>
       <thead><tr><th>Order from (RM)</th><th>Okmaya pays (RM)</th><th>Your margin</th><th>Most you can pay for {p.target}%</th><th>Average parcel</th><th>Customer pays</th></tr></thead>
       <tbody>{p.levels.map((l, i) => {
         const r = planLevel(d, l.from, l.pay), ok = Math.round(r.margin * 100) >= p.target
         return <tr key={i}>
-          <td><Num value={l.from} step={10} label={`Level ${i + 1}, order from`} onChange={v => set(x => { x.levels[i].from = v })} /></td>
-          <td><Num value={l.pay} step={0.5} label={`Level ${i + 1}, Okmaya pays`} onChange={v => set(x => { x.levels[i].pay = v })} /></td>
+          <td><Num value={l.from} step={10} label={`Level ${i + 1}, order from`} onChange={v => set(x => { x.levels[i].from = v; x.use = true })} /></td>
+          <td><Num value={l.pay} step={0.5} label={`Level ${i + 1}, Okmaya pays`} onChange={v => set(x => { x.levels[i].pay = v; x.use = true })} /></td>
           <td className={s.fig}>{Math.round(r.margin * 100)}%{ok ? '' : ', below target'}</td>
           <td>{rm(r.most)}</td>
           <td>{r.kg.toFixed(1)} kg</td>

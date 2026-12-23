@@ -56,15 +56,20 @@ export type Plan = {
   pack: number
   voucher: boolean   // count the channel's referral voucher
   levels: { from: number; pay: number }[]
+  use?: boolean      // Compare uses these levels instead of the channel's own rule
 }
 export type Costing = { shipping?: Shipping;  supplies: number; sgd: number; target: number; products: Product[]; channels: Channel[]; deals: Deal[] }
 
-export const SIZES = [1, 2, 3, 5]
+export const SIZES = [1, 2, 3, 5, 7, 10]
 export type LineKind = 'take' | 'fee' | 'pack' | 'cost'
 export type Result = { qty: number; paid: number; collected: number; lines: { kind: LineKind; label: string; rm: number }[]; profit: number; margin: number }
 
-const perOrder = (t: PerOrder | undefined, product: string, qty: number) =>
-  Number(t?.by?.[product]?.[qty] ?? t?.all?.[qty] ?? 0)
+const perOrder = (t: PerOrder | undefined, product: string, qty: number): number => {
+  const known = t?.by?.[product]?.[qty] ?? t?.all?.[qty]
+  if (known !== undefined || !t || qty <= 5) return Number(known ?? 0)
+  // No rate saved for a big order: add up smaller ones, so 7 packs = 5 + 2.
+  return perOrder(t, product, 5) + perOrder(t, product, qty - 5)
+}
 
 // What one parcel really costs: price + fuel, then SST on both.
 export const parcel = (s: Shipping, kg: number, to: 'west' | 'east', price: number) =>
@@ -90,6 +95,14 @@ export const unitCost = (d: Costing, p: Product, supplies: boolean) =>
   (p.make + p.pack + p.ship) * (supplies ? 1 + d.supplies / 100 : 1)
 
 // Everything comes back in RM. Margin is always profit ÷ money collected.
+// What Okmaya puts towards shipping on an order of this size, SST included.
+export function shipPaid(d: Costing, c: Channel, paid: number): number {
+  const plan = d.shipping?.plan
+  if (plan?.use && plan.channel === c.k)
+    return plan.levels.filter(l => paid >= l.from).sort((a, b) => b.from - a.from)[0]?.pay ?? 0
+  return c.shipFree && paid >= c.shipFree.from ? c.shipFree.cost * (1 + c.shipFree.tax / 100) : 0
+}
+
 export function calc(d: Costing, p: Product, c: Channel, size = 1, promo = 0, price = c.price[p.k] ?? 0): Result | null {
   if (!(price > 0)) return null
   const qty = c.kind === 'online' ? size : 1
@@ -116,7 +129,7 @@ export function calc(d: Costing, p: Product, c: Channel, size = 1, promo = 0, pr
 
   for (const f of c.fees)
     add('fee', `${f.n} ${f.pct}%${f.tax ? ' + SST' : ''}`, (((f.onShelf ? list : base) * f.pct) / 100 + (f.flat ?? 0)) * (1 + (f.tax ?? 0) / 100) * rate)
-  if (c.shipFree && paid >= c.shipFree.from) add('fee', 'Free shipping', c.shipFree.cost * (1 + c.shipFree.tax / 100) * rate)
+  add('fee', 'Shipping Okmaya pays', shipPaid(d, c, paid) * rate)
   if (c.refer && paid >= c.refer.from) add('fee', 'Referral voucher', c.refer.cost * rate)
   add('fee', 'Shipping', perOrder(c.shipBy, p.k, qty) * rate)
 
@@ -177,7 +190,7 @@ export function checkCosting(x: any): string | null {
     list(h.rows, 60) && h.rows.every((r: any) => [r?.kg, r?.west, r?.east].every(num) && optNum(r.sheet)) &&
     list(h.notes, 20) && h.notes.every((t: any) => typeof t === 'string' && t.length <= 400))) return 'Check the shipping rates.'
   const pl = h?.plan
-  if (pl !== undefined && !(name(pl?.channel) && [pl.target, pl.costPct, pl.gramsPerRm, pl.pack].every(num) && typeof pl.voucher === 'boolean' &&
+  if (pl !== undefined && !(name(pl?.channel) && [pl.target, pl.costPct, pl.gramsPerRm, pl.pack].every(num) && typeof pl.voucher === 'boolean' && (pl.use === undefined || typeof pl.use === 'boolean') &&
     list(pl.levels, 20) && pl.levels.every((l: any) => num(l?.from) && num(l?.pay)))) return 'Check the East Malaysia subsidy levels.'
   for (const b of x.deals) if (!name(b?.n) || ![b.kg, b.pack, b.price, b.cost].every(num)) return `Check the bulk deal ${b?.n || ''}.`
   return null
