@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SIZES, calc, parcel, planLevel, priceFor, rate, shipPaid, unitCost, type Channel, type Costing as Data, type LineKind } from '@/lib/costing'
+import Lock, { ask } from './Lock'
 import s from './costing.module.css'
 
 type Tab = 'compare' | 'costs' | 'fees' | 'shipping' | 'bulk'
@@ -28,7 +29,15 @@ function Num({ value, onChange, label, step = 0.01, max }: { value: number; onCh
   )
 }
 
-export default function Costing({ initial, rev: firstRev }: { initial: Data; rev: number }) {
+export default function Costing({ initial, rev: firstRev, owner = true, left }: { initial: Data; rev: number; owner?: boolean; left?: number }) {
+  const [until, setUntil] = useState(left ? { left } : null)
+  const [gate, setGate] = useState<'open' | 'set' | null>(null)
+  // Time is up: cover the figures. Edits stay in place behind the password.
+  useEffect(() => {
+    if (!until) return
+    const t = setTimeout(() => setGate('open'), until.left)
+    return () => clearTimeout(t)
+  }, [until])
   const [saved, setSaved] = useState(initial)
   const [d, setD] = useState(initial)
   const [rev, setRev] = useState(firstRev)
@@ -67,7 +76,8 @@ export default function Costing({ initial, rev: firstRev }: { initial: Data; rev
     try {
       const r = await fetch('/api/costing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: sent, rev }) })
       const j = await r.json()
-      if (j.ok) { setSaved(sent); setRev(j.rev) }
+      if (j.ok) { setSaved(sent); setRev(j.rev); if (j.left) setUntil({ left: j.left }) }
+      else if (j.locked) { setBusy(false); return setGate('open') }
       setNote({ ok: !!j.ok, text: j.message })
     } catch {
       setNote({ ok: false, text: 'Not saved. Check your internet connection, or sign in again, then press Save.' })
@@ -106,21 +116,29 @@ export default function Costing({ initial, rev: firstRev }: { initial: Data; rev
   const pi = Math.max(0, d.products.findIndex(p => p.k === pk))
   const ci = Math.max(0, d.channels.findIndex(c => c.k === ck))
 
+  if (gate) return <div className={s.root}><Lock key={gate} mode={gate}
+    note={gate === 'open' ? (dirty ? 'Costing locked itself. Your unsaved changes are still here.' : 'Costing is locked.') : 'The old password stops working straight away, for everyone.'}
+    onDone={t => { setUntil({ left: t }); setGate(null) }} onCancel={gate === 'set' ? () => setGate(null) : undefined} /></div>
+
   return (
     <div className={s.root}>
       <div className={s.top}>
         <div className={s.tabs} role="group" aria-label="Costing sections">
           {TABS.map(([k, n]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>{n}</button>)}
         </div>
+        <div className={s.acts}>
         <button type="button" className="btn ghost" onClick={download}>Download for Excel</button>
+        {until && owner ? <button type="button" className="btn ghost" onClick={() => setGate('set')}>Change password</button> : null}
+        {until ? <button type="button" className="btn ghost" onClick={async () => { const r = await ask({ action: 'lock' }); if (r.ok) setGate('open'); else setNote({ ok: false, text: r.message ?? 'Could not lock it.' }) }}>Lock</button> : null}
+        </div>
       </div>
 
       {dirty || note ? (
         <div className={s.save} role="status">
-          <span className={note && !note.ok ? s.bad : undefined}>{note?.text ?? 'You have changes that are not saved yet.'}</span>
+          <span className={note && !note.ok ? s.bad : undefined}>{note?.text ?? (owner ? 'You have changes that are not saved yet.' : 'You are trying out numbers. Only the owner can save them.')}</span>
           {dirty ? <>
             <button type="button" className="btn ghost" disabled={busy} onClick={() => { setD(saved); setNote(null) }}>Undo changes</button>
-            <button type="button" className="btn" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
+            {owner ? <button type="button" className="btn" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button> : null}
           </> : null}
         </div>
       ) : null}

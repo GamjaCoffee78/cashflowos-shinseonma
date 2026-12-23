@@ -63,6 +63,13 @@
 .pop td:last-child { text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .strong td { font-weight: 700; border-top-color: var(--line-2); }
 .tip { margin: 14px 0 18px; padding: 12px 16px; background: var(--card); border: 1px solid var(--line-2); border-radius: 12px; font-size: 14px; line-height: 1.5; max-width: 90ch; }
+.lock { max-width: 440px; background: var(--card); border-radius: 18px; box-shadow: var(--shadow); padding: clamp(18px, 4vw, 28px); }
+.lock p { margin: 0 0 14px; font-size: 14px; color: var(--ink-soft); }
+.lock p[role=alert] { color: #B3261E; font-weight: 600; margin: 6px 0 0; }
+.lock label { display: block; margin-top: 12px; }
+.lock label span { display: block; font-size: 13px; font-weight: 600; color: var(--ink-soft); margin-bottom: 4px; }
+.lock .tick { display: flex; }
+.lock .tick input { flex: none; }
 .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
 .tick input { width: 20px; height: 20px; accent-color: var(--clay); }
 .notes { margin: 4px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; color: var(--ink-soft); max-width: 75ch; }
@@ -73,3 +80,4 @@
 /* Hide money covers text only, so blank the typed-in figures here. */
 :global(html[data-hide-money]) .num:not(:focus) { color: transparent; }
 :global(html[data-hide-money]) .detail dt small, :global(html[data-hide-money]) .pop td:nth-child(2) { visibility: hidden; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
