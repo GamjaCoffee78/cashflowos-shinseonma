@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SIZES, calc, parcel, planLevel, priceFor, rate, shipPaid, unitCost, type Channel, type Costing as Data, type LineKind } from '@/lib/costing'
 import s from './costing.module.css'
 
@@ -34,6 +34,15 @@ export default function Costing({ initial, rev: firstRev }: { initial: Data; rev
   const [tab, setTab] = useState<Tab>('compare')
   const [show, setShow] = useState<'margin' | 'profit'>('margin')
   const [size, setSize] = useState(1)
+  const [tip, setTip] = useState<{ i: number; j: number; box: DOMRect } | null>(null)
+  useEffect(() => {
+    if (!tip) return
+    const off = () => setTip(null)
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') off() }
+    window.addEventListener('scroll', off, true)
+    window.addEventListener('keydown', key)
+    return () => { window.removeEventListener('scroll', off, true); window.removeEventListener('keydown', key) }
+  }, [tip])
   const [promo, setPromo] = useState(0)
   const [sel, setSel] = useState<[string, string] | null>(null)
   const [deal, setDeal] = useState(0)
@@ -126,7 +135,8 @@ export default function Costing({ initial, rev: firstRev }: { initial: Data; rev
           </div></div>
           <label><span>Target margin %</span><Num value={d.target} step={1} max={90} onChange={v => edit(x => { x.target = v })} /></label>
         </div>
-        <p className="cap">Press any number to see how it is worked out, line by line, under the table.</p>
+        <p className="cap">Point at any number to see how it is worked out, or press it for the full details under the table.</p>
+        {tip && cells[tip.i]?.[tip.j] ? <Working r={cells[tip.i][tip.j]!} c={d.channels[tip.j]} title={`${d.products[tip.i].n}, ${d.channels[tip.j].n}`} box={tip.box} /> : null}
         <div className={s.scroll}>
           <table className={s.grid}>
             <thead><tr><th>Product</th>{d.channels.map(c => <th key={c.k}>{c.n}</th>)}</tr></thead>
@@ -138,6 +148,10 @@ export default function Costing({ initial, rev: firstRev }: { initial: Data; rev
                   return <td key={c.k}>
                     <button type="button" className={r ? s[rate(r.margin, d.target)] : s.none} aria-pressed={i === pi && j === ci}
                       aria-label={`${p.n}, ${c.n}: ${r ? `${rm(r.profit)} profit, ${pct(r.margin)} margin` : 'no price'}`}
+                      onPointerMove={e => { if (e.pointerType === 'mouse' && (tip?.i !== i || tip.j !== j)) setTip({ i, j, box: e.currentTarget.getBoundingClientRect() }) }}
+                      onPointerLeave={() => setTip(null)}
+                      onFocus={e => { if (e.currentTarget.matches(':focus-visible')) setTip({ i, j, box: e.currentTarget.getBoundingClientRect() }) }}
+                      onBlur={() => setTip(null)}
                       onClick={() => { setSel([p.k, c.k]); setPromo(0) }}>
                       {r ? (show === 'margin' ? pct(r.margin) : rm(r.profit)) : '–'}
                     </button>
@@ -204,6 +218,32 @@ export default function Costing({ initial, rev: firstRev }: { initial: Data; rev
       {tab === 'bulk' ? <Bulk d={d} i={Math.min(deal, d.deals.length - 1)} pick={setDeal} edit={edit} /> : null}
     </div>
   )
+}
+
+// The working for one box, floating beside it. Mouse and keyboard only: on a
+// phone, pressing the box shows the same lines under the table.
+function Working({ r, c, title, box }: { r: NonNullable<ReturnType<typeof calc>>; c: Channel; title: string; box: DOMRect }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null)
+  useLayoutEffect(() => {
+    const me = ref.current!.getBoundingClientRect(), gap = 8, w = window.innerWidth, h = window.innerHeight
+    const left = box.right + gap + me.width <= w ? box.right + gap : Math.max(gap, box.left - gap - me.width)
+    setAt({ left, top: Math.max(gap, Math.min(box.top - 40, h - me.height - gap)) })
+  }, [box, r])
+  const row = (name: string, how: string, value: string, strong = false) =>
+    <tr key={name} className={strong ? s.strong : undefined}><td>{name}</td><td>{how}</td><td>{value}</td></tr>
+  const takes = r.lines.filter(l => l.kind === 'take'), rest = r.lines.filter(l => l.kind !== 'take')
+  return <div ref={ref} role="tooltip" className={s.pop} style={at ? at : { left: 0, top: 0, visibility: 'hidden' }}>
+    <b>{title}{r.qty > 1 ? `, ${r.qty} packs` : ''}</b>
+    <table><tbody>
+      {row(c.kind === 'retail' ? 'Shelf price' : 'Customer pays', r.price, rm(r.paid))}
+      {takes.map(l => row(l.label, l.how, `−${rm(l.rm)}`))}
+      {takes.length ? row('Money you collect', '', rm(r.collected), true) : null}
+      {rest.map(l => row(l.label, l.how, `−${rm(l.rm)}`))}
+      {row('Profit', `${r.collected.toFixed(2)} − ${(r.collected - r.profit).toFixed(2)}`, rm(r.profit), true)}
+      {row('Margin', `${r.profit.toFixed(2)} ÷ ${r.collected.toFixed(2)}`, `${(r.margin * 100).toFixed(1)}%`, true)}
+    </tbody></table>
+  </div>
 }
 
 function Detail({ d, pi, ci, size, promo, setPromo, setPrice }: { d: Data; pi: number; ci: number; size: number; promo: number; setPromo: (n: number) => void; setPrice: (n: number) => void }) {
