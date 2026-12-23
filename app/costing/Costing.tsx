@@ -126,6 +126,7 @@ export default function Costing({ initial, rev: firstRev }: { initial: Data; rev
           </div></div>
           <label><span>Target margin %</span><Num value={d.target} step={1} max={90} onChange={v => edit(x => { x.target = v })} /></label>
         </div>
+        <p className="cap">Press any number to see how it is worked out, line by line, under the table.</p>
         <div className={s.scroll}>
           <table className={s.grid}>
             <thead><tr><th>Product</th>{d.channels.map(c => <th key={c.k}>{c.n}</th>)}</tr></thead>
@@ -211,6 +212,8 @@ function Detail({ d, pi, ci, size, promo, setPromo, setPrice }: { d: Data; pi: n
   const need = useMemo(() => priceFor(d, p, c, size, promo, d.target), [d, p, c, size, promo])
   const part = (k: LineKind) => r?.lines.filter(l => l.kind === k).reduce((t, l) => t + l.rm, 0) ?? 0
   const width = r ? PARTS.reduce((t, k) => t + part(k), Math.max(0, r.profit)) : 1
+  const line = (l: NonNullable<typeof r>['lines'][number]) =>
+    <div key={l.label}><dt><i className={s[l.kind]} />{l.label}<small>{l.how}</small></dt><dd>−{rm(l.rm)}</dd></div>
   const each = r ? r.profit / r.qty : 0
   return (
     <div className={s.detail}>
@@ -224,10 +227,18 @@ function Detail({ d, pi, ci, size, promo, setPromo, setPrice }: { d: Data; pi: n
             <i className={s.profit} style={{ width: `${(Math.max(0, r.profit) / width) * 100}%` }} />
           </div>
           <dl>
-            <dt><b>Customer pays</b></dt><dd>{rm(r.paid)}</dd>
-            {r.lines.map(l => <div key={l.label}><dt><i className={s[l.kind]} />{l.label}</dt><dd>−{rm(l.rm)}</dd></div>)}
-            <div><dt><i className={s.profit} /><b>Profit</b></dt><dd>{rm(r.profit)}</dd></div>
+            <div><dt><b>{c.kind === 'retail' ? 'Shelf price' : 'Customer pays'}</b><small>{r.price}</small></dt><dd>{rm(r.paid)}</dd></div>
+            {r.lines.filter(l => l.kind === 'take').map(line)}
+            <div><dt><b>Money you collect</b><small>{r.lines.some(l => l.kind === 'take') ? `${r.paid.toFixed(2)} − ${part('take').toFixed(2)}` : 'Same as above'}</small></dt><dd>{rm(r.collected)}</dd></div>
+            {r.lines.filter(l => l.kind !== 'take').map(line)}
+            <div><dt><i className={s.profit} /><b>Profit</b><small>{r.collected.toFixed(2)} − {(r.collected - r.profit).toFixed(2)} (all fees and costs)</small></dt><dd>{rm(r.profit)}</dd></div>
+            <div><dt><b>Margin</b><small>{r.profit.toFixed(2)} ÷ {r.collected.toFixed(2)}</small></dt><dd>{(r.margin * 100).toFixed(1)}%</dd></div>
           </dl>
+          <ul className={s.notes}>
+            <li>Product cost = (maker{p.pack ? ' + packaging' : ''}{p.ship ? ' + freight' : ''}){c.supplies ? ` × ${(1 + d.supplies / 100).toFixed(3)} for the ${d.supplies}% supplies charge` : ''}{r.qty > 1 ? ` × ${r.qty} packs` : ''}</li>
+            {c.fees.some(f => f.tax) ? <li>× {(1 + (c.fees.find(f => f.tax)!.tax ?? 0) / 100).toFixed(2)} on a fee adds {c.fees.find(f => f.tax)!.tax}% SST</li> : null}
+            {c.sgd ? <li>× {d.sgd.toFixed(2)} turns SGD into RM</li> : null}
+          </ul>
         </> : <p>Not sold here yet. Type a price to see what you would earn.</p>}
       </div>
       <div>

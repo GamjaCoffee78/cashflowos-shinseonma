@@ -62,7 +62,7 @@ export type Costing = { shipping?: Shipping;  supplies: number; sgd: number; tar
 
 export const SIZES = [1, 2, 3, 5, 7, 10]
 export type LineKind = 'take' | 'fee' | 'pack' | 'cost'
-export type Result = { qty: number; paid: number; collected: number; lines: { kind: LineKind; label: string; rm: number }[]; profit: number; margin: number }
+export type Result = { qty: number; paid: number; collected: number; price: string; lines: { kind: LineKind; label: string; rm: number; how: string }[]; profit: number; margin: number }
 
 const perOrder = (t: PerOrder | undefined, product: string, qty: number): number => {
   const known = t?.by?.[product]?.[qty] ?? t?.all?.[qty]
@@ -94,7 +94,6 @@ export function planLevel(d: Costing, at: number, pay: number) {
 export const unitCost = (d: Costing, p: Product, supplies: boolean) =>
   (p.make + p.pack + p.ship) * (supplies ? 1 + d.supplies / 100 : 1)
 
-// Everything comes back in RM. Margin is always profit ÷ money collected.
 // What Okmaya puts towards shipping on an order of this size, SST included.
 export function shipPaid(d: Costing, c: Channel, paid: number): number {
   const plan = d.shipping?.plan
@@ -103,12 +102,18 @@ export function shipPaid(d: Costing, c: Channel, paid: number): number {
   return c.shipFree && paid >= c.shipFree.from ? c.shipFree.cost * (1 + c.shipFree.tax / 100) : 0
 }
 
+// A figure as written in the working: 15.90, 0.0648, never a long tail.
+const fig = (n: number) => { const t = n.toFixed(4).replace(/0+$/, ''), [a, b = ''] = t.split('.'); return `${a}.${b.padEnd(2, '0')}` }
+
+// Everything comes back in RM. Margin is always profit ÷ money collected. `how`
+// is the working behind a line, shown so the owner can check it by hand.
 export function calc(d: Costing, p: Product, c: Channel, size = 1, promo = 0, price = c.price[p.k] ?? 0): Result | null {
   if (!(price > 0)) return null
   const qty = c.kind === 'online' ? size : 1
   const rate = c.sgd ? d.sgd : 1
   const lines: Result['lines'] = []
-  const add = (kind: LineKind, label: string, rm: number) => { if (rm) lines.push({ kind, label, rm }) }
+  const fx = c.sgd ? ` × ${fig(d.sgd)}` : ''
+  const add = (kind: LineKind, label: string, rm: number, how: string) => { if (rm) lines.push({ kind, label, rm, how }) }
 
   const list = price * qty
   const paid = list * (1 - promo / 100)
@@ -120,28 +125,33 @@ export function calc(d: Costing, p: Product, c: Channel, size = 1, promo = 0, pr
     const ours = 1 - (c.keep ?? 0) / 100
     base = list * ours
     collected = paid * ours
-    add('take', `Shop keeps ${c.keep ?? 0}%`, paid - collected)
+    add('take', `Shop keeps ${c.keep ?? 0}%`, paid - collected, `${fig(paid)} × ${c.keep ?? 0}%`)
   } else {
     const v = c.vouchers?.find(v => paid >= v.from)
-    if (v) { collected -= v.off; add('take', 'Shop voucher', v.off * rate) }
+    if (v) { collected -= v.off; add('take', 'Shop voucher', v.off * rate, `${fig(v.off)}${fx}`) }
     base = collected
   }
 
-  for (const f of c.fees)
-    add('fee', `${f.n} ${f.pct}%${f.tax ? ' + SST' : ''}`, (((f.onShelf ? list : base) * f.pct) / 100 + (f.flat ?? 0)) * (1 + (f.tax ?? 0) / 100) * rate)
-  add('fee', 'Shipping Okmaya pays', shipPaid(d, c, paid) * rate)
-  if (c.refer && paid >= c.refer.from) add('fee', 'Referral voucher', c.refer.cost * rate)
-  add('fee', 'Shipping', perOrder(c.shipBy, p.k, qty) * rate)
+  for (const f of c.fees) {
+    const on = f.onShelf ? list : base
+    const sum = `${fig(on)} × ${f.pct}%`
+    add('fee', `${f.n} ${f.pct}%${f.tax ? ' + SST' : ''}`, ((on * f.pct) / 100 + (f.flat ?? 0)) * (1 + (f.tax ?? 0) / 100) * rate,
+      `${f.flat ? `(${sum} + ${fig(f.flat)})` : sum}${f.tax ? ` × ${fig(1 + f.tax / 100)}` : ''}${fx}`)
+  }
+  add('fee', 'Shipping Okmaya pays', shipPaid(d, c, paid) * rate, `${fig(shipPaid(d, c, paid))}${fx}`)
+  if (c.refer && paid >= c.refer.from) add('fee', 'Referral voucher', c.refer.cost * rate, `${fig(c.refer.cost)}${fx}`)
+  add('fee', 'Shipping', perOrder(c.shipBy, p.k, qty) * rate, `${fig(perOrder(c.shipBy, p.k, qty))}${fx}`)
 
-  if (c.kind === 'retail') add('pack', 'Inner tray', p.tray)
+  if (c.kind === 'retail') add('pack', 'Inner tray', p.tray, fig(p.tray))
   const box = perOrder(c.box, p.k, qty)
-  if (box) add('pack', 'Box and sticker', box + (c.logo ?? 0))
-  add('cost', qty > 1 ? `Product cost × ${qty}` : 'Product cost', unitCost(d, p, !!c.supplies) * qty)
+  if (box) add('pack', 'Box and sticker', box + (c.logo ?? 0), `${fig(box)} + ${fig(c.logo ?? 0)}`)
+  add('cost', qty > 1 ? `Product cost × ${qty}` : 'Product cost', unitCost(d, p, !!c.supplies) * qty,
+    `(${[p.make, p.pack, p.ship].filter(Boolean).map(fig).join(' + ')})${c.supplies ? ` × ${fig(1 + d.supplies / 100)}` : ''}${qty > 1 ? ` × ${qty}` : ''}`)
 
   const out = lines.filter(l => l.kind !== 'take').reduce((s, l) => s + l.rm, 0)
   const got = collected * rate
   const profit = got - out
-  return { qty, paid: paid * rate, collected: got, lines, profit, margin: got > 0 ? profit / got : -1 }
+  return { qty, price: `${fig(price)}${qty > 1 ? ` × ${qty}` : ''}${promo ? ` × ${100 - promo}%` : ''}${fx}`, paid: paid * rate, collected: got, lines, profit, margin: got > 0 ? profit / got : -1 }
 }
 
 // The lowest price that reaches the target margin, or null when none does.

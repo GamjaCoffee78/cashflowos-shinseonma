@@ -35,6 +35,7 @@
 .detail dl { display: grid; grid-template-columns: 1fr auto; margin: 0; font-size: 14px; }
 .detail dl > div { display: contents; }
 .detail dt, .detail dd { margin: 0; padding: 7px 0; border-top: 1px solid var(--line); }
+.detail dt small { display: block; font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .detail dd { text-align: right; font-weight: 600; }
 .detail dt i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; }
 .cost { background: var(--ink); }
