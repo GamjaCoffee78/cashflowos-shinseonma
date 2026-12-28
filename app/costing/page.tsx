@@ -1,4 +1,4 @@
-// 👉 Costing — profit per product on every sales channel, editable by owners.
+// 👉 Costing — profit per product on every sales channel, editable by anyone with its password.
 //    Opens with its own password. The figures live in one private database row,
 //    never in this (public) repo: see lib/costing-store.ts. Maths: lib/costing.ts.
 import { notFound } from 'next/navigation'

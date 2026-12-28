@@ -6,14 +6,15 @@ import { SESSION_COOKIE, googleConfig, readGoogleSession } from './session'
 import type { Costing } from './costing'
 
 // The one private row behind the Costing tab (category 'costing').
-//   meta.owners  — the Google emails that may SAVE, and set the password
+//   meta.owners  — the Google emails that may set or change the password
 //   meta.lock    — the tab's password (scrambled, never readable) and wrong tries
 //   meta.data    — the figures (lib/costing.ts → Costing)
 //   meta.rev     — goes up by one on every save
 //   meta.history — the last 20 versions, so a bad save can be put back
 //
-// Anyone signed in to the dashboard who knows the password can LOOK. Owners
-// need the password too. Until an owner sets one, only owners see the tab.
+// Anyone signed in to the dashboard who knows the password can look AND
+// save (owner's call, 2026-12-28). Owners need the password too. Until an
+// owner sets one, only owners see the tab. meta.history says who saved what.
 //
 // 'costing' is in HEAVY_CATEGORIES (lib/records.ts), which keeps the row out of
 // getRecords() — and so out of Abang's answers and the 08:15 group brief, both

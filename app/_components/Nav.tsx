@@ -18,7 +18,7 @@ export const NAV_GROUPS: { label: string; tabs: { href: string; label: string }[
     { href: '/cash-in', label: 'Cash In' },
     { href: '/cash-out', label: 'Cash Out' },
     { href: '/billing', label: 'Billing' },
-    { href: '/costing', label: 'Costing' }, // owners only — hidden unless `costing`
+    { href: '/costing', label: 'Costing' }, // hidden unless `costing` (a password is set, or you are an owner)
     { href: '/claims', label: 'Claims' },
   ] },
   { label: 'Sales', tabs: [

@@ -36,7 +36,7 @@ export default function Lock({ mode, note, onDone, onCancel }: { mode: 'open' | 
     <form className={s.lock} onSubmit={submit}>
       <h2 className={s.h}>{set ? 'Choose a password for Costing' : 'Enter the Costing password'}</h2>
       <p>{note ?? (set
-        ? 'Anyone signed in to this dashboard who has this password can see your costs. Only you can save changes. Do not reuse your email password.'
+        ? 'Anyone signed in to this dashboard who has this password can see and change your costs. Do not reuse your email password.'
         : 'Ask the owner if you do not have it.')}</p>
       <label><span>Password</span>
         <input className={s.name} type={see ? 'text' : 'password'} autoComplete={set ? 'new-password' : 'current-password'} maxLength={200} value={password} onChange={e => setPassword(e.target.value)} autoFocus /></label>

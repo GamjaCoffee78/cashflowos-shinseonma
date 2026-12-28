@@ -29,7 +29,7 @@ export const LEAD_STAGES = ['new', 'contacted', 'appointment', 'closed', 'nurtur
 // The Shopee tabs hold a year of individual orders — tens of thousands of rows
 // nobody else reads — so they are fetched by lib/shopee.ts directly instead of
 // riding along in the whole-app read below.
-// 'costing' is one small row, but SECRET (owners only): staying on this list is
+// 'costing' is one small row, but SECRET (behind its own password): staying on this list is
 // what keeps it out of Abang's answers and the group brief.
 export const HEAVY_CATEGORIES = ['shopee_order', 'tiktok_order', 'shopify_order', 'billing_doc', 'billing_contact', 'billing_item', 'costing']
 

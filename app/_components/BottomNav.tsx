@@ -17,7 +17,7 @@ const PRIMARY = [
 // Everything not on the bottom bar lives in the More sheet.
 const MORE: MoreTab[] = [
   { href: '/billing', label: 'Billing', ico: '🧾' },
-  { href: '/costing', label: 'Costing', ico: '🧮' }, // owners only — hidden unless `costing`
+  { href: '/costing', label: 'Costing', ico: '🧮' }, // hidden unless `costing` (a password is set, or you are an owner)
   { href: '/claims', label: 'Claims', ico: '💸' },
   { href: '/ecomm-sales', label: 'Ecomm', ico: '🛒' },
   { href: '/shopee-my', label: 'Shopee MY', ico: '🛍️' },

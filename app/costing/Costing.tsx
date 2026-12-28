@@ -135,10 +135,10 @@ export default function Costing({ initial, rev: firstRev, owner = true, left }: 
 
       {dirty || note ? (
         <div className={s.save} role="status">
-          <span className={note && !note.ok ? s.bad : undefined}>{note?.text ?? (owner ? 'You have changes that are not saved yet.' : 'You are trying out numbers. Only the owner can save them.')}</span>
+          <span className={note && !note.ok ? s.bad : undefined}>{note?.text ?? 'You have changes that are not saved yet.'}</span>
           {dirty ? <>
             <button type="button" className="btn ghost" disabled={busy} onClick={() => { setD(saved); setNote(null) }}>Undo changes</button>
-            {owner ? <button type="button" className="btn" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button> : null}
+            <button type="button" className="btn" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
           </> : null}
         </div>
       ) : null}
@@ -187,7 +187,7 @@ export default function Costing({ initial, rev: firstRev, owner = true, left }: 
         {shipAll.length ? <p className={s.tip}>{shipHit
           ? <><b>Shipping is included in {shipHit} of {shipAll.length} website prices.</b> {shipHit < shipAll.length ? 'The other orders are too small for Okmaya to pay any shipping, so changing it will not move those margins. Choose more packs per order to see the effect.' : ''}</>
           : <><b>Changing shipping will not move these margins yet.</b> At {size === 1 ? '1 pack' : `${size} packs`}, every website order is too small for Okmaya to pay any shipping. Choose more packs per order.</>}
-          {size > 5 ? ' Packing for more than 5 packs is estimated from smaller orders.' : ''}</p> : null}
+          {size === 4 ? ' Packing for 4 packs is estimated from orders of 3 and 5.' : size > 5 ? ' Packing for more than 5 packs is estimated from smaller orders.' : ''}</p> : null}
         {d.products.length && d.channels.length ? <Detail d={d} pi={pi} ci={ci} size={size} promo={promo} setPromo={setPromo} setPrice={v => {
           const k = d.products[pi].k
           setSel([k, d.channels[ci].k])

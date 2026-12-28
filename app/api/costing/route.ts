@@ -4,7 +4,7 @@ import { checkCosting } from '@/lib/costing'
 import { cookieOptions } from '@/lib/session'
 
 // The Costing tab's buttons. Always POST → plain JSON.
-//   { data, rev }                    Save (owners, with the password entered)
+//   { data, rev }                    Save (anyone who has entered the password)
 //   { action: 'open', password }     type the password
 //   { action: 'set', password }      owner sets the first password, or changes it
 //   { action: 'lock' }               lock it again on this browser
@@ -42,7 +42,6 @@ export async function POST(req: Request) {
     }
 
     if (v.state !== 'open') return no('Costing is locked. Enter the password, then save again.', 423, { locked: true })
-    if (!v.owner) return no('Only the owner can save changes.', 403)
     const wrong = checkCosting(body?.data)
     if (wrong) return no(wrong, 400)
     const rev = await saveCosting(v.row, body.data, Number(body.rev), v.email)

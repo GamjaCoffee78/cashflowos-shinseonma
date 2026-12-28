@@ -60,12 +60,14 @@ export type Plan = {
 }
 export type Costing = { shipping?: Shipping;  supplies: number; sgd: number; target: number; products: Product[]; channels: Channel[]; deals: Deal[] }
 
-export const SIZES = [1, 2, 3, 5, 7, 10]
+export const SIZES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 export type LineKind = 'take' | 'fee' | 'pack' | 'cost'
 export type Result = { qty: number; paid: number; collected: number; price: string; lines: { kind: LineKind; label: string; rm: number; how: string }[]; profit: number; margin: number }
 
 const perOrder = (t: PerOrder | undefined, product: string, qty: number): number => {
   const known = t?.by?.[product]?.[qty] ?? t?.all?.[qty]
+  // No rate saved for 4 packs: halfway between 3 and 5, never a free 0.
+  if (known === undefined && t && qty === 4) return (perOrder(t, product, 3) + perOrder(t, product, 5)) / 2
   if (known !== undefined || !t || qty <= 5) return Number(known ?? 0)
   // No rate saved for a big order: add up smaller ones, so 7 packs = 5 + 2.
   return perOrder(t, product, 5) + perOrder(t, product, qty - 5)
