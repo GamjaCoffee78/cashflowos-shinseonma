@@ -363,18 +363,22 @@ function Shipping({ d, edit }: { d: Data; edit: (fn: (x: Data) => void) => void 
     {h?.plan ? <Levels d={d} edit={edit} /> : null}
     {h ? <>
       <h2 className={s.h}>{h.courier} rates</h2>
-      <p className="cap">{h.asOf}. RM per parcel, sent from West Malaysia. This table is for looking up; it does not change the profits.</p>
-      <div className={s.scroll}><table className={`${s.costs} ${s.rates}`}>
+      <p className="cap">{h.asOf}. RM per parcel, sent from West Malaysia. This table is for looking up; it does not change the profits.<br />Total = price + fuel (per kg), then {h.sst}% SST on both.</p>
+      <div className={s.scroll}><table className={`${s.costs} ${s.rates}`} style={{ minWidth: 860, maxWidth: 1100 }}>
         <thead>
-          <tr><th rowSpan={2}>Weight up to</th><th colSpan={3}>To West Malaysia</th><th colSpan={2}>To East Malaysia</th></tr>
-          <tr><th>Price</th><th>You pay in total</th><th>In your cost sheet</th><th>Price</th><th>You pay in total</th></tr>
+          <tr><th rowSpan={2}>Weight up to</th><th colSpan={h.fuelWest ? 5 : 4}>To West Malaysia</th><th colSpan={h.fuelEast ? 4 : 3}>To East Malaysia</th></tr>
+          <tr><th>Price</th>{h.fuelWest ? <th>Fuel</th> : null}<th>SST {h.sst}%</th><th>You pay in total</th><th>In your cost sheet</th><th>Price</th>{h.fuelEast ? <th>Fuel</th> : null}<th>SST {h.sst}%</th><th>You pay in total</th></tr>
         </thead>
         <tbody>{h.rows.map((r, i) => <tr key={r.kg}>
           <td><b>{r.kg} kg</b></td>
           <td><Num value={r.west} step={0.1} label={`${r.kg} kg to West Malaysia`} onChange={v => edit(x => { x.shipping!.rows[i].west = v })} /></td>
+          {h.fuelWest ? <td>{rm(h.fuelWest * r.kg)}</td> : null}
+          <td>{rm((r.west + h.fuelWest * r.kg) * h.sst / 100)}</td>
           <td className={s.fig}>{rm(parcel(h, r.kg, 'west', r.west))}</td>
           <td>{r.sheet === undefined ? '–' : rm(r.sheet * (1 + h.sst / 100))}</td>
           <td><Num value={r.east} step={0.1} label={`${r.kg} kg to East Malaysia`} onChange={v => edit(x => { x.shipping!.rows[i].east = v })} /></td>
+          {h.fuelEast ? <td>{rm(h.fuelEast * r.kg)}</td> : null}
+          <td>{rm((r.east + h.fuelEast * r.kg) * h.sst / 100)}</td>
           <td className={s.fig}>{rm(parcel(h, r.kg, 'east', r.east))}</td>
         </tr>)}</tbody>
       </table></div>
