@@ -347,7 +347,7 @@ function Shipping({ d, edit }: { d: Data; edit: (fn: (x: Data) => void) => void 
     {free.length ? <>
       <h2 className={s.h}>What Okmaya pays on website orders</h2>
       <div className={s.scroll}><table className={s.costs} style={{ minWidth: 520, maxWidth: 760 }}>
-        <thead><tr><th>Orders to</th><th>From order total</th><th>Okmaya pays</th><th>With SST</th></tr></thead>
+        <thead><tr><th>Orders to</th><th>From order total</th><th>Okmaya pays</th><th>SST</th><th>Total with SST</th></tr></thead>
         <tbody>{free.map(c => {
           const i = d.channels.indexOf(c), f = c.shipFree!, pl = h?.plan
           const off = !!pl?.use && pl.channel === c.k
@@ -355,6 +355,7 @@ function Shipping({ d, edit }: { d: Data; edit: (fn: (x: Data) => void) => void 
           return <tr key={c.k}><td><b>{c.n}</b></td>
             <td><Num value={f.from} step={1} label={`${c.n}, from order total`} onChange={v => edit(x => { x.channels[i].shipFree!.from = v; back(x) })} /></td>
             <td><Num value={f.cost} step={0.1} label={`${c.n}, Okmaya pays`} onChange={v => edit(x => { x.channels[i].shipFree!.cost = v; back(x) })} /></td>
+            <td>{off ? '–' : `${rm(f.cost * f.tax / 100)} (${f.tax}%)`}</td>
             <td className={s.fig}>{off ? 'Using the levels below' : rm(f.cost * (1 + f.tax / 100))}</td></tr>
         })}</tbody>
       </table></div>
@@ -398,10 +399,10 @@ function Levels({ d, edit }: { d: Data; edit: (fn: (x: Data) => void) => void })
   const refer = d.channels.find(c => c.k === p.channel)?.refer
   return <>
     <h2 className={s.h}>Suggested levels for East Malaysia</h2>
-    <p className="cap">A plan to try. It is not on your website. Amounts are the total taken off shipping, with SST.</p>
+    <p className="cap">A plan to try. It is not on your website. Amounts are the total taken off shipping, with SST.<br />Customer pays = courier total − what Okmaya pays.</p>
     <label className={s.tick}><input type="checkbox" checked={!!p.use} onChange={e => { const v = e.target.checked; set(x => { x.use = v }) }} /> Use these levels in Compare, instead of the East Malaysia row above</label>
-    <div className={s.scroll}><table className={`${s.costs} ${s.rates}`}>
-      <thead><tr><th>Order from (RM)</th><th>Okmaya pays (RM)</th><th>Your margin</th><th>Most you can pay for {p.target}%</th><th>Average parcel</th><th>Customer pays</th></tr></thead>
+    <div className={s.scroll}><table className={`${s.costs} ${s.rates}`} style={{ minWidth: 1040, maxWidth: 1200 }}>
+      <thead><tr><th>Order from (RM)</th><th>Okmaya pays (RM)</th><th>Your margin</th><th>Most you can pay for {p.target}%</th><th>Average parcel</th><th>Courier price</th><th>Fuel</th><th>SST {d.shipping!.sst}%</th><th>Courier total</th><th>Customer pays</th></tr></thead>
       <tbody>{p.levels.map((l, i) => {
         const r = planLevel(d, l.from, l.pay), ok = Math.round(r.margin * 100) >= p.target
         return <tr key={i}>
@@ -409,7 +410,8 @@ function Levels({ d, edit }: { d: Data; edit: (fn: (x: Data) => void) => void })
           <td><Num value={l.pay} step={0.5} label={`Level ${i + 1}, Okmaya pays`} onChange={v => set(x => { x.levels[i].pay = v; x.use = true })} /></td>
           <td className={s.fig}>{Math.round(r.margin * 100)}%{ok ? '' : ', below target'}</td>
           <td>{rm(r.most)}</td>
-          <td>{r.kg.toFixed(1)} kg</td>
+          <td>{r.kg.toFixed(1)} kg{r.bill ? `, charged as ${r.bill.kg} kg` : ''}</td>
+          {r.bill ? <><td>{rm(r.bill.price)}</td><td>{rm(r.bill.fuel)}</td><td>{rm(r.bill.sst)}</td><td className={s.fig}>{rm(r.courier!)}</td></> : <td colSpan={4}>No rate</td>}
           <td>{r.customer === null ? 'No rate' : rm(r.customer)}</td>
         </tr>
       })}</tbody>

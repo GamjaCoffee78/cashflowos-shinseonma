@@ -85,8 +85,11 @@ export function planLevel(d: Costing, at: number, pay: number) {
   const kg = at * p.gramsPerRm / 1000
   const row = h.rows.find(r => r.kg >= kg - 1e-9)
   const courier = row ? parcel(h, row.kg, 'east', row.east) : null
+  // The courier's bill in its parts, at the weight step it charges for.
+  const fuel = row ? h.fuelEast * row.kg : 0
+  const bill = row ? { kg: row.kg, price: row.east, fuel, sst: (row.east + fuel) * h.sst / 100 } : null
   return {
-    kg, courier,
+    kg, courier, bill,
     margin: at > 0 ? (before - pay) / at : 0,
     most: Math.max(0, before - at * p.target / 100),
     customer: courier === null ? null : Math.max(0, courier - pay),
