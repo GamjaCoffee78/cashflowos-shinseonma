@@ -61,6 +61,9 @@ export type Plan = {
 export type Costing = { shipping?: Shipping;  supplies: number; sgd: number; target: number; products: Product[]; channels: Channel[]; deals: Deal[] }
 
 export const SIZES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+// The same channel for a customer who does not use the referral voucher.
+export const noRefer = (c: Channel): Channel => ({ ...c, refer: undefined })
+
 export type LineKind = 'take' | 'fee' | 'pack' | 'cost'
 export type Result = { qty: number; paid: number; collected: number; price: string; lines: { kind: LineKind; label: string; rm: number; how: string }[]; profit: number; margin: number }
 
@@ -151,6 +154,7 @@ export function calc(d: Costing, p: Product, c: Channel, size = 1, promo = 0, pr
   }
   add('fee', 'Shipping Okmaya pays', shipPaid(d, c, paid) * rate, `${fig(shipPaid(d, c, paid))}${fx}`)
   if (c.refer && paid >= c.refer.from) add('fee', 'Referral voucher', c.refer.cost * rate, `${fig(c.refer.cost)}${fx}`)
+  else if (c.refer) lines.push({ kind: 'fee', label: 'Referral voucher', rm: 0, how: `Order is under ${c.sgd ? 'S$' : 'RM'}${c.refer.from}` })
   add('fee', 'Shipping', perOrder(c.shipBy, p.k, qty) * rate, `${fig(perOrder(c.shipBy, p.k, qty))}${fx}`)
 
   if (c.kind === 'retail') add('pack', 'Inner tray', p.tray, fig(p.tray))

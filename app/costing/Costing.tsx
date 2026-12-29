@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { SIZES, calc, parcel, planLevel, priceFor, rate, shipPaid, unitCost, type Channel, type Costing as Data, type LineKind } from '@/lib/costing'
+import { SIZES, calc, noRefer, parcel, planLevel, priceFor, rate, shipPaid, unitCost, type Channel, type Costing as Data, type LineKind } from '@/lib/costing'
 import Lock, { ask } from './Lock'
 import s from './costing.module.css'
 
@@ -10,6 +10,12 @@ const PARTS: LineKind[] = ['cost', 'pack', 'take', 'fee']
 
 const rm = (n: number) => `${n < -0.004 ? '−' : ''}RM${Math.abs(n).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const less = (n: number) => n ? `−${rm(n)}` : rm(0)
+// Margin with and without the referral voucher; null where it makes no difference.
+function voucherBoth(d: Data, p: Data['products'][number], c: Channel, size: number, promo = 0) {
+  const a = calc(d, p, c, size, promo), b = calc(d, p, noRefer(c), size, promo)
+  return a && b && Math.abs(a.profit - b.profit) > 0.004
+    ? `Margin with referral voucher ${(a.margin * 100).toFixed(1)}%, without ${(b.margin * 100).toFixed(1)}%` : null
+}
 const pct = (n: number) => `${Math.round(n * 100)}%`.replace('-', '−')
 
 // A number box that lets you clear it and type "5." without fighting back.
@@ -44,6 +50,7 @@ export default function Costing({ initial, rev: firstRev, owner = true, left }: 
   const [tab, setTab] = useState<Tab>('compare')
   const [show, setShow] = useState<'margin' | 'profit'>('margin')
   const [size, setSize] = useState(1)
+  const [refer, setRefer] = useState(true) // for looking only, never saved
   const [tip, setTip] = useState<{ i: number; j: number; box: DOMRect } | null>(null)
   useEffect(() => {
     if (!tip) return
@@ -105,7 +112,12 @@ export default function Costing({ initial, rev: firstRev, owner = true, left }: 
   const shipCols = d.channels.filter(c => c.shipFree)
   const shipAll = shipCols.flatMap(c => d.products.map(p => calc(d, p, c, size)).filter(r => r).map(r => shipPaid(d, c, r!.paid)))
   const shipHit = shipAll.filter(v => v > 0).length
-  const cells = d.products.map(p => d.channels.map(c => calc(d, p, c, size)))
+  const view = refer ? d : { ...d, channels: d.channels.map(noRefer) }
+  const cells = d.products.map(p => view.channels.map(c => calc(view, p, c, size)))
+  // Website orders big enough to use the referral voucher, at the chosen size.
+  const refCols = d.channels.filter(c => c.refer && c.refer.cost > 0)
+  const refAll = refCols.flatMap(c => d.products.filter(p => calc(d, p, c, size)).map(p => voucherBoth(d, p, c, size) !== null))
+  const refHit = refAll.filter(Boolean).length
   const all = cells.flat().filter(r => r !== null)
   const low = all.filter(r => rate(r.margin, d.target) !== 'ok').length
   // Start on the weakest price: it is the one worth looking at.
@@ -154,8 +166,14 @@ export default function Costing({ initial, rev: firstRev, owner = true, left }: 
           </div></div>
           <label><span>Target margin %</span><Num value={d.target} step={1} max={90} onChange={v => edit(x => { x.target = v })} /></label>
         </div>
+        {refCols.length ? <>
+          <label className={s.tick}><input type="checkbox" checked={refer} onChange={e => { setRefer(e.target.checked); setTip(null) }} /> Customer uses the referral voucher</label>
+          <p className={s.small}>{refHit
+            ? `Tick or untick to compare. It changes ${refHit} of ${refAll.length} website prices at ${size === 1 ? '1 pack' : `${size} packs`}.${refHit < refAll.length ? ' The other orders are too small for the voucher.' : ''}`
+            : `At ${size === 1 ? '1 pack' : `${size} packs`}, every website order is too small for the voucher. Choose more packs to compare.`}</p>
+        </> : null}
         <p className="cap">Point at any number to see how it is worked out, or press it for the full details under the table.</p>
-        {tip && cells[tip.i]?.[tip.j] ? <Working r={cells[tip.i][tip.j]!} c={d.channels[tip.j]} title={`${d.products[tip.i].n}, ${d.channels[tip.j].n}`} box={tip.box} /> : null}
+        {tip && cells[tip.i]?.[tip.j] ? <Working r={cells[tip.i][tip.j]!} c={d.channels[tip.j]} title={`${d.products[tip.i].n}, ${d.channels[tip.j].n}`} box={tip.box} both={voucherBoth(d, d.products[tip.i], d.channels[tip.j], size)} /> : null}
         <div className={s.scroll}>
           <table className={s.grid}>
             <thead><tr><th>Product</th>{d.channels.map(c => <th key={c.k}>{c.n}</th>)}</tr></thead>
@@ -188,7 +206,7 @@ export default function Costing({ initial, rev: firstRev, owner = true, left }: 
           ? <><b>Shipping is included in {shipHit} of {shipAll.length} website prices.</b> {shipHit < shipAll.length ? 'The other orders are too small for Okmaya to pay any shipping, so changing it will not move those margins. Choose more packs per order to see the effect.' : ''}</>
           : <><b>Changing shipping will not move these margins yet.</b> At {size === 1 ? '1 pack' : `${size} packs`}, every website order is too small for Okmaya to pay any shipping. Choose more packs per order.</>}
           {size === 4 ? ' Packing for 4 packs is estimated from orders of 3 and 5.' : size > 5 ? ' Packing for more than 5 packs is estimated from smaller orders.' : ''}</p> : null}
-        {d.products.length && d.channels.length ? <Detail d={d} pi={pi} ci={ci} size={size} promo={promo} setPromo={setPromo} setPrice={v => {
+        {d.products.length && d.channels.length ? <Detail d={view} both={voucherBoth(d, d.products[pi], d.channels[ci], size, promo)} pi={pi} ci={ci} size={size} promo={promo} setPromo={setPromo} setPrice={v => {
           const k = d.products[pi].k
           setSel([k, d.channels[ci].k])
           edit(x => { if (v > 0) x.channels[ci].price[k] = v; else delete x.channels[ci].price[k] })
@@ -241,7 +259,7 @@ export default function Costing({ initial, rev: firstRev, owner = true, left }: 
 
 // The working for one box, floating beside it. Mouse and keyboard only: on a
 // phone, pressing the box shows the same lines under the table.
-function Working({ r, c, title, box }: { r: NonNullable<ReturnType<typeof calc>>; c: Channel; title: string; box: DOMRect }) {
+function Working({ r, c, title, box, both }: { both: string | null; r: NonNullable<ReturnType<typeof calc>>; c: Channel; title: string; box: DOMRect }) {
   const ref = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState<{ left: number; top: number } | null>(null)
   useLayoutEffect(() => {
@@ -262,10 +280,11 @@ function Working({ r, c, title, box }: { r: NonNullable<ReturnType<typeof calc>>
       {row('Profit', `${r.collected.toFixed(2)} − ${(r.collected - r.profit).toFixed(2)}`, rm(r.profit), true)}
       {row('Margin', `${r.profit.toFixed(2)} ÷ ${r.collected.toFixed(2)}`, `${(r.margin * 100).toFixed(1)}%`, true)}
     </tbody></table>
+    {both ? <p>{both}</p> : null}
   </div>
 }
 
-function Detail({ d, pi, ci, size, promo, setPromo, setPrice }: { d: Data; pi: number; ci: number; size: number; promo: number; setPromo: (n: number) => void; setPrice: (n: number) => void }) {
+function Detail({ d, both, pi, ci, size, promo, setPromo, setPrice }: { d: Data; both: string | null; pi: number; ci: number; size: number; promo: number; setPromo: (n: number) => void; setPrice: (n: number) => void }) {
   const p = d.products[pi], c = d.channels[ci], cur = c.sgd ? 'S$' : 'RM'
   const r = calc(d, p, c, size, promo)
   const need = useMemo(() => priceFor(d, p, c, size, promo, d.target), [d, p, c, size, promo])
@@ -281,6 +300,7 @@ function Detail({ d, pi, ci, size, promo, setPromo, setPrice }: { d: Data; pi: n
         {r ? <>
           <div className={`${s.big} ${r.profit < 0 ? s.bad : ''}`}>{rm(r.profit)}</div>
           <p>{r.profit < 0 ? 'loss' : 'profit'}, {pct(r.margin)} margin{r.qty > 1 ? `, ${rm(each)} a pack` : ''}</p>
+          {both ? <p><b>{both}</b></p> : null}
           <div className={s.split} aria-hidden="true">
             {PARTS.map(k => <i key={k} className={s[k]} style={{ width: `${(part(k) / width) * 100}%` }} />)}
             <i className={s.profit} style={{ width: `${(Math.max(0, r.profit) / width) * 100}%` }} />
