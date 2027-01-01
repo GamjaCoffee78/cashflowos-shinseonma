@@ -1,1 +1,4 @@
 /*# sourceMappingURL=/cdn/shop/t/21/assets/cart-upsell.css.map?v=67331238598150621171798781995 */
+
+/* Hide the Shopify Forms "Get recipes" tab while the cart is open; it covered the suggestions. */
+body:has(cart-drawer.active) shopify-forms-embed{display:none!important}
