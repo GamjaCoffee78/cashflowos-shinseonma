@@ -1,0 +1,13 @@
+.cart-upsell{display:block;width:100%;margin:0 0 12px;text-align:left;letter-spacing:0}
+.cart-upsell h3{font:600 15px/1.3 Poppins,sans-serif;margin:0 0 8px;color:#1c1c1c;letter-spacing:0}
+.cart-upsell ul{display:flex;gap:10px;list-style:none;margin:0 -20px 0 0;padding:0 20px 2px 0;overflow-x:auto;scrollbar-width:none}
+.cart-upsell__card{flex:0 0 262px;box-sizing:border-box;display:flex;align-items:center;gap:10px;background:#fff8ea;border:1px solid #e6cfae;border-radius:12px;padding:8px 10px;margin:0}
+.cart-upsell__card img{width:48px;height:60px;object-fit:contain;flex:none}
+.cart-upsell__text{flex:1;min-width:0;font:500 13px/1.3 Poppins,sans-serif;color:#1c1c1c}
+.cart-upsell__text a{color:inherit;text-decoration:none}
+.cart-upsell small{display:block;font:400 11px/1.3 Poppins,sans-serif;color:#6b4a22;margin-top:2px}
+.cart-upsell__text b{display:block;margin-top:3px;font-weight:600}
+.cart-upsell button{flex:none;min-height:44px;padding:0 13px;border:0;border-radius:22px;background:#b02a25;color:#fff;font:500 13px Poppins,sans-serif;cursor:pointer}
+.cart-upsell button:focus-visible{outline:2px solid #1c1c1c;outline-offset:2px}
+.cart-upsell button[disabled]{opacity:.6;cursor:wait}
+.cart-upsell__error{color:#9d2d25;font:400 12px Poppins,sans-serif;margin:6px 0 0}

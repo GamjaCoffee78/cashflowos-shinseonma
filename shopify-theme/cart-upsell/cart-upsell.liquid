@@ -1,0 +1,172 @@
+{%- comment -%} Cart upsell: suggestions inside the cart drawer. Settings: Theme settings > Cart upsell. {%- endcomment -%}
+{%- liquid
+  assign s = settings
+  assign max_cards = 3
+  assign remaining = 0
+  if localization.country.iso_code == 'MY'
+    assign threshold = s.upsell_threshold | times: 100
+    assign remaining = threshold | minus: cart.total_price
+    assign near = s.upsell_near | times: 100
+    assign near_max = remaining | plus: near
+  endif
+
+  assign in_cart = ','
+  for item in cart.items
+    assign in_cart = in_cart | append: item.product_id | append: ','
+  endfor
+
+  assign set = s.upsell_set
+  assign set_key = ',' | append: set.id | append: ','
+  assign a_key = ',' | append: s.upsell_set_a.id | append: ','
+  assign b_key = ',' | append: s.upsell_set_b.id | append: ','
+  assign has_set = false
+  if set != blank and in_cart contains set_key
+    assign has_set = true
+    assign in_cart = in_cart | append: s.upsell_set_a.id | append: ',' | append: s.upsell_set_b.id | append: ','
+  endif
+
+  assign full_key = ',' | append: s.upsell_full_set.id | append: ','
+  if s.upsell_full_set != blank and in_cart contains full_key
+    for p in s.upsell_full_set_items
+      assign in_cart = in_cart | append: p.id | append: ','
+    endfor
+  endif
+
+  comment
+    Products sold together have a variant titled "... Bundle". Never offer the bundle, or its other half, twice.
+  endcomment
+  assign bundle_parts = 0
+  assign hide_parts = false
+  for item in cart.items
+    assign titles = item.product.variants | map: 'title' | join: '|'
+    if titles contains 'Bundle'
+      assign bundle_parts = bundle_parts | plus: 1
+    endif
+    if item.variant.title contains 'Bundle'
+      assign hide_parts = true
+    endif
+  endfor
+
+  assign up_from = nil
+  assign up_to = nil
+  for item in cart.items
+    if set != blank and set.available and has_set == false
+      assign other = nil
+      if item.product_id == s.upsell_set_a.id
+        assign other = s.upsell_set_b
+        assign other_key = b_key
+      elsif item.product_id == s.upsell_set_b.id
+        assign other = s.upsell_set_a
+        assign other_key = a_key
+      endif
+      if other != nil
+        unless in_cart contains other_key
+          assign up_from = item
+          assign up_to = set.selected_or_first_available_variant
+          assign up_name = s.upsell_set_label
+          assign up_note = 'Adds ' | append: other.title
+          assign up_image = set.featured_image
+          assign in_cart = in_cart | append: other.id | append: ','
+          break
+        endunless
+      endif
+    endif
+    unless item.variant.title contains 'Bundle' or bundle_parts > 1
+      for v in item.product.variants
+        if v.available and v.title contains 'Bundle'
+          assign up_from = item
+          assign up_to = v
+          assign hide_parts = true
+          assign up_name = s.upsell_bundle_label
+          assign up_note = v.title | remove: ' Bundle'
+          assign up_image = v.featured_image | default: item.product.featured_image
+          break
+        endif
+      endfor
+      if up_to != nil
+        break
+      endif
+    endunless
+  endfor
+  assign up_diff = 0
+  if up_to != nil
+    assign up_diff = up_to.price | minus: up_from.variant.price
+    if up_diff <= 0
+      assign up_to = nil
+    endif
+  endif
+
+  assign cheap = ''
+  assign rest = ''
+  for i in (1..7)
+    assign key = 'upsell_product_' | append: i
+    assign p = s[key]
+    if p == blank or p.available == false
+      continue
+    endif
+    assign k = ',' | append: p.id | append: ','
+    if in_cart contains k
+      continue
+    endif
+    assign titles = p.variants | map: 'title' | join: '|'
+    if hide_parts and titles contains 'Bundle'
+      continue
+    endif
+    assign v = p.selected_or_first_available_variant
+    if remaining > 0 and remaining <= near and v.price >= remaining and v.price <= near_max
+      assign pad = v.price | plus: 100000000
+      assign cheap = cheap | append: pad | append: ':' | append: i | append: ','
+    else
+      assign rest = rest | append: 'x:' | append: i | append: ','
+    endif
+  endfor
+  assign cheap_sorted = cheap | split: ',' | sort | join: ','
+  assign order = cheap_sorted | append: ',' | append: rest | split: ','
+
+  assign heading = s.upsell_heading
+  if cheap != ''
+    assign heading = s.upsell_heading_shipping
+  endif
+  assign shown = 0
+-%}
+{%- if s.upsell_enabled and cart.item_count > 0 -%}
+{%- capture cards -%}
+  {%- if up_to != nil -%}
+    {%- assign shown = 1 -%}
+    <li class="cart-upsell__card">
+      <img src="{{ up_image | image_url: width: 200 }}" alt="" width="48" height="60" loading="lazy">
+      <div class="cart-upsell__text">{{ up_name | escape }}<small>{{ up_note | escape }}</small>{% if remaining > 0 and up_diff >= remaining %}<small>{{ s.upsell_shipping_tag | escape }}</small>{% endif %}<b>+{{ up_diff | money }}</b></div>
+      <button type="button" data-upsell-from="{{ up_from.variant_id }}" data-upsell-to="{{ up_to.id }}" aria-label="Upgrade: {{ up_name | escape }}">Upgrade</button>
+    </li>
+  {%- endif -%}
+  {%- for o in order -%}
+    {%- if o == '' -%}{%- continue -%}{%- endif -%}
+    {%- if shown >= max_cards -%}{%- break -%}{%- endif -%}
+    {%- liquid
+      assign i = o | split: ':' | last
+      assign key = 'upsell_product_' | append: i
+      assign note_key = 'upsell_note_' | append: i
+      assign p = s[key]
+      assign v = p.selected_or_first_available_variant
+      assign note = s[note_key]
+      if remaining > 0 and v.price >= remaining
+        assign note = s.upsell_shipping_tag
+      endif
+      assign shown = shown | plus: 1
+    -%}
+    <li class="cart-upsell__card">
+      <img src="{{ p.featured_image | image_url: width: 200 }}" alt="" width="48" height="60" loading="lazy">
+      <div class="cart-upsell__text"><a href="{{ p.url }}">{{ p.title | escape }}</a>{% if note != blank %}<small>{{ note | escape }}</small>{% endif %}<b>{{ v.price | money }}</b></div>
+      <button type="button" data-upsell-add="{{ v.id }}" aria-label="Add {{ p.title | escape }} to cart">Add</button>
+    </li>
+  {%- endfor -%}
+{%- endcapture -%}
+{%- if shown > 0 -%}
+<cart-upsell class="cart-upsell">
+  <h3>{{ heading | escape }}</h3>
+  <ul role="list">{{ cards }}</ul>
+  {%- if cheap != '' %}<small class="cart-upsell__terms">{{ s.upsell_shipping_terms | escape }}</small>{% endif %}
+  <p class="cart-upsell__error" role="alert" hidden></p>
+</cart-upsell>
+{%- endif -%}
+{%- endif -%}
