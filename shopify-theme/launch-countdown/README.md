@@ -7,4 +7,4 @@ The other parts live in the theme only: `snippets/launch-countdown.liquid` (the 
 `snippets/launch-label.liquid` (wording, products and end time) and the "Japchae launch" block
 at the end of `assets/custom.css`.
 
-Status when saved (2027-01-01): saved in the theme as a draft, not published.
+Status: published in the live theme on 2027-01-01. It shows only while the Japchae products have no stock, until 2027-01-07 20:15 Malaysia time.
