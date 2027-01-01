@@ -163,7 +163,13 @@
 {%- endcapture -%}
 {%- if shown > 0 -%}
 <cart-upsell class="cart-upsell">
-  <h3>{{ heading | escape }}</h3>
+  <div class="cart-upsell__head">
+    <h3>{{ heading | escape }}</h3>
+    <div class="cart-upsell__nav" hidden>
+      <button type="button" data-upsell-scroll="-1" aria-label="Previous suggestions"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+      <button type="button" data-upsell-scroll="1" aria-label="More suggestions"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+    </div>
+  </div>
   <ul role="list">{{ cards }}</ul>
   {%- if cheap != '' %}<small class="cart-upsell__terms">{{ s.upsell_shipping_terms | escape }}</small>{% endif %}
   <p class="cart-upsell__error" role="alert" hidden></p>

@@ -1,12 +1,13 @@
-# Cart upsell for okmayaofficial.com (installed, not published yet)
+# Cart upsell for okmayaofficial.com (live)
 
 Suggestions inside the cart drawer of the live Shopify theme. The owner approved
 the design and asked for it to be built. It must not go live (`theme_publish`)
 until they say yes.
 
-Status (2027-01-01): installed in the live theme's files and committed, but waiting
-for the owner's yes before `theme_publish`. Ample's own cart upsell is switched
-off in the theme, so only this one shows in the cart.
+Status: LIVE since 2027-01-01, in the theme `[Z21] Reviews Styling [25/11]`.
+The owner approved publishing. Ample's own cart upsell is switched off in the
+theme, so only this one shows in the cart. Any other theme copy that goes live
+later needs these files too.
 
 ## How it is installed (live theme: San Francisco 2.4.3, role MAIN)
 1. `cart-upsell.liquid` -> `snippets/`, the `.css` and `.js` -> `assets/`.
