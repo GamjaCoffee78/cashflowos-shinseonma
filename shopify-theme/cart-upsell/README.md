@@ -25,8 +25,7 @@ later needs these files too.
 | `upsell_heading` | text | Complete your Korean meal |
 | `upsell_heading_shipping` | text | Add 1 more for free shipping |
 | `upsell_threshold` / `upsell_near` | number | 60 / 20 (RM) |
-| `upsell_shipping_tag` | text | Unlocks free shipping* |
-| `upsell_shipping_terms` | text | *West Malaysia, orders over RM60 |
+| `upsell_shipping_tag` | text | Unlocks free shipping |
 | `upsell_set` | product | best-selling-set |
 | `upsell_set_a` / `upsell_set_b` | product | soft-tofu-stew-paste / korean-seaweed-soup |
 | `upsell_set_label` | text | Make it a Best Selling Set |
