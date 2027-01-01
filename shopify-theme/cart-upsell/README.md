@@ -1,13 +1,14 @@
-# Cart upsell for okmayaofficial.com (NOT installed yet)
+# Cart upsell for okmayaofficial.com (installed, not published yet)
 
 Suggestions inside the cart drawer of the live Shopify theme. The owner approved
 the design and asked for it to be built. It must not go live (`theme_publish`)
 until they say yes.
 
-Status: written and tested offline with a stand-in cart. Never run in the real
-theme, because the Shopify connector kept asking for a new sign-in.
+Status (2027-01-01): installed in the live theme's files and committed, but waiting
+for the owner's yes before `theme_publish`. Ample's own cart upsell is switched
+off in the theme, so only this one shows in the cart.
 
-## To install (live theme: San Francisco 2.4.3, role MAIN)
+## How it is installed (live theme: San Francisco 2.4.3, role MAIN)
 1. `cart-upsell.liquid` -> `snippets/`, the `.css` and `.js` -> `assets/`.
 2. Render the snippet as the first child of `.cart-drawer__footer`, so it is
    redrawn with the drawer (`#CartDrawer`, `.drawer__inner`).
@@ -15,7 +16,6 @@ theme, because the Shopify connector kept asking for a new sign-in.
    inside a redrawn drawer do not run.
 4. Add a "Cart upsell" group to `config/settings_schema.json` and set the values
    in `config/settings_data.json`.
-5. Check whether the Ample upsell app already shows offers in the cart.
 
 ## Settings the snippet reads
 | id | type | value |

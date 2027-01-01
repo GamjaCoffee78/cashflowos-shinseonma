@@ -135,7 +135,7 @@
     {%- assign shown = 1 -%}
     <li class="cart-upsell__card">
       <img src="{{ up_image | image_url: width: 200 }}" alt="" width="48" height="60" loading="lazy">
-      <div class="cart-upsell__text">{{ up_name | escape }}<small>{{ up_note | escape }}</small>{% if remaining > 0 and up_diff >= remaining %}<small>{{ s.upsell_shipping_tag | escape }}</small>{% endif %}<b>+{{ up_diff | money }}</b></div>
+      <div class="cart-upsell__text">{{ up_name | escape }}<small>{{ up_note | escape }}</small>{% if remaining > 0 and up_diff >= remaining %}<small>{{ s.upsell_shipping_tag | escape }}</small>{% endif %}<b>+{{ up_diff | money | replace: ' MYR', '' }}</b></div>
       <button type="button" data-upsell-from="{{ up_from.variant_id }}" data-upsell-to="{{ up_to.id }}" aria-label="Upgrade: {{ up_name | escape }}">Upgrade</button>
     </li>
   {%- endif -%}
@@ -156,7 +156,7 @@
     -%}
     <li class="cart-upsell__card">
       <img src="{{ p.featured_image | image_url: width: 200 }}" alt="" width="48" height="60" loading="lazy">
-      <div class="cart-upsell__text"><a href="{{ p.url }}">{{ p.title | escape }}</a>{% if note != blank %}<small>{{ note | escape }}</small>{% endif %}<b>{{ v.price | money }}</b></div>
+      <div class="cart-upsell__text"><a href="{{ p.url }}">{{ p.title | escape }}</a>{% if note != blank %}<small>{{ note | escape }}</small>{% endif %}<b>{{ v.price | money | replace: ' MYR', '' }}</b></div>
       <button type="button" data-upsell-add="{{ v.id }}" aria-label="Add {{ p.title | escape }} to cart">Add</button>
     </li>
   {%- endfor -%}
