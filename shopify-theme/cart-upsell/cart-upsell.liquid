@@ -33,19 +33,29 @@
   endif
 
   comment
-    Products sold together have a variant titled "... Bundle". Never offer the bundle, or its other half, twice.
+    Products sold together each have a variant with the same title, ending in "Bundle".
+    owned: bundles in the cart. parts: one half in the cart. both: both halves in the cart.
   endcomment
-  assign bundle_parts = 0
-  assign hide_parts = false
+  assign owned = '|'
+  assign parts = '|'
+  assign both = '|'
   for item in cart.items
-    assign titles = item.product.variants | map: 'title' | join: '|'
-    if titles contains 'Bundle'
-      assign bundle_parts = bundle_parts | plus: 1
-    endif
-    if item.variant.title contains 'Bundle'
-      assign hide_parts = true
-    endif
+    for v in item.product.variants
+      if v.title contains 'Bundle'
+        assign name = v.title | append: '|'
+        assign mark = '|' | append: name
+        if item.variant.title contains 'Bundle'
+          assign owned = owned | append: name
+        elsif parts contains mark
+          assign both = both | append: name
+        else
+          assign parts = parts | append: name
+        endif
+        break
+      endif
+    endfor
   endfor
+  assign hidden = owned | append: both
 
   assign up_from = nil
   assign up_to = nil
@@ -71,14 +81,26 @@
         endunless
       endif
     endif
-    unless item.variant.title contains 'Bundle' or bundle_parts > 1
+    unless item.variant.title contains 'Bundle'
       for v in item.product.variants
+        assign mark = '|' | append: v.title | append: '|'
         if v.available and v.title contains 'Bundle'
+          if hidden contains mark
+            break
+          endif
           assign up_from = item
           assign up_to = v
-          assign hide_parts = true
+          assign hidden = hidden | append: v.title | append: '|'
           assign up_name = s.upsell_bundle_label
-          assign up_note = v.title | remove: ' Bundle'
+          assign halves = v.title | remove: ' Bundle' | split: ' & '
+          assign up_note = halves | join: ' & '
+          if halves.size == 2
+            if item.variant.title contains halves[0]
+              assign up_note = 'Adds ' | append: halves[1]
+            elsif item.variant.title contains halves[1]
+              assign up_note = 'Adds ' | append: halves[0]
+            endif
+          endif
           assign up_image = v.featured_image | default: item.product.featured_image
           break
         endif
@@ -96,9 +118,45 @@
     endif
   endif
 
+  comment
+    New product: shown first, as its bundle when it has one. A draft or sold-out product is skipped.
+  endcomment
+  assign np = s.upsell_new_product
+  assign new_v = nil
+  assign new_plain = false
   assign cheap = ''
   assign rest = ''
-  for i in (1..7)
+  if np != blank and np.available
+    assign k = ',' | append: np.id | append: ','
+    unless in_cart contains k
+      assign new_v = np.selected_or_first_available_variant
+      for v in np.variants
+        if v.title contains 'Bundle'
+          assign mark = '|' | append: v.title | append: '|'
+          if owned contains mark or parts contains mark
+            assign new_v = nil
+          elsif v.available
+            assign new_v = v
+            assign hidden = hidden | append: v.title | append: '|'
+          else
+            assign new_plain = true
+          endif
+          break
+        endif
+      endfor
+    endunless
+  endif
+  if new_v != nil
+    assign in_cart = in_cart | append: np.id | append: ','
+    if remaining > 0 and remaining <= near and new_v.price >= remaining and new_v.price <= near_max
+      assign cheap = '0:new,'
+    else
+      assign rest = 'x:new,'
+    endif
+  endif
+
+  assign partner = ''
+  for i in (1..9)
     assign key = 'upsell_product_' | append: i
     assign p = s[key]
     if p == blank or p.available == false
@@ -108,20 +166,34 @@
     if in_cart contains k
       continue
     endif
-    assign titles = p.variants | map: 'title' | join: '|'
-    if hide_parts and titles contains 'Bundle'
+    assign skip = false
+    assign is_partner = false
+    for v in p.variants
+      if v.title contains 'Bundle'
+        assign mark = '|' | append: v.title | append: '|'
+        if hidden contains mark
+          assign skip = true
+        elsif parts contains mark
+          assign is_partner = true
+        endif
+        break
+      endif
+    endfor
+    if skip
       continue
     endif
     assign v = p.selected_or_first_available_variant
     if remaining > 0 and remaining <= near and v.price >= remaining and v.price <= near_max
       assign pad = v.price | plus: 100000000
       assign cheap = cheap | append: pad | append: ':' | append: i | append: ','
+    elsif is_partner
+      assign partner = partner | append: 'x:' | append: i | append: ','
     else
       assign rest = rest | append: 'x:' | append: i | append: ','
     endif
   endfor
   assign cheap_sorted = cheap | split: ',' | sort | join: ','
-  assign order = cheap_sorted | append: ',' | append: rest | split: ','
+  assign order = cheap_sorted | append: ',' | append: partner | append: rest | split: ','
 
   assign heading = s.upsell_heading
   if cheap != ''
@@ -144,20 +216,36 @@
     {%- if shown >= max_cards -%}{%- break -%}{%- endif -%}
     {%- liquid
       assign i = o | split: ':' | last
-      assign key = 'upsell_product_' | append: i
-      assign note_key = 'upsell_note_' | append: i
-      assign p = s[key]
-      assign v = p.selected_or_first_available_variant
-      assign note = s[note_key]
+      if i == 'new'
+        assign p = np
+        assign v = new_v
+        assign title = s.upsell_new_label | default: p.title
+        assign note = s.upsell_new_note
+        if new_plain
+          assign title = p.title
+          assign note = ''
+        endif
+        assign url = v.url
+        assign image = v.featured_image | default: p.featured_image
+      else
+        assign key = 'upsell_product_' | append: i
+        assign note_key = 'upsell_note_' | append: i
+        assign p = s[key]
+        assign v = p.selected_or_first_available_variant
+        assign title = p.title
+        assign note = s[note_key]
+        assign url = p.url
+        assign image = p.featured_image
+      endif
       if remaining > 0 and v.price >= remaining
         assign note = s.upsell_shipping_tag
       endif
       assign shown = shown | plus: 1
     -%}
     <li class="cart-upsell__card">
-      <img src="{{ p.featured_image | image_url: width: 200 }}" alt="" width="48" height="60" loading="lazy">
-      <div class="cart-upsell__text"><a href="{{ p.url }}">{{ p.title | escape }}</a>{% if note != blank %}<small>{{ note | escape }}</small>{% endif %}<b>{{ v.price | money | replace: ' MYR', '' }}</b></div>
-      <button type="button" data-upsell-add="{{ v.id }}" aria-label="Add {{ p.title | escape }} to cart">Add</button>
+      <img src="{{ image | image_url: width: 200 }}" alt="" width="48" height="60" loading="lazy">
+      <div class="cart-upsell__text"><a href="{{ url }}">{{ title | escape }}</a>{% if note != blank %}<small>{{ note | escape }}</small>{% endif %}<b>{{ v.price | money | replace: ' MYR', '' }}</b></div>
+      <button type="button" data-upsell-add="{{ v.id }}" aria-label="Add {{ title | escape }} to cart">Add</button>
     </li>
   {%- endfor -%}
 {%- endcapture -%}

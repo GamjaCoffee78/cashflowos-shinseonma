@@ -34,3 +34,13 @@ later needs these files too.
 | `upsell_full_set_items` | product_list | the four pastes/sauces and premium-rice-cake-tteok (confirm against the product page) |
 | `upsell_product_1`..`7` | product | korean-bulgogi-sauce, premium-chilli-flakes-powder, korean-tteokbokki-sauce, premium-rice-cake-tteok, korean-seaweed-soup, soft-tofu-stew-paste, premium-korean-stone-bowl-with-tray |
 | `upsell_note_1`..`7` | text | blank, except 2: Extra heat for stews |
+
+## Bundles and new products
+
+- Two products sold together each need a variant with the **same title**, ending in
+  `Bundle`, e.g. `A & B Bundle`. Each pair is tracked by that title, so several
+  pairs can be on sale at once.
+- `upsell_new_product`, `upsell_new_label`, `upsell_new_note`: one new product shown
+  first, offered as its bundle while the bundle is in stock. A draft, unpublished or
+  sold-out product is skipped, so it can be set before launch day.
+- `upsell_product_8` and `upsell_product_9` (with notes) extend the suggestion list.
